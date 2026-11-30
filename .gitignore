@@ -1,0 +1,25 @@
+# Local configuration and credentials
+.env
+.env.*
+!config/neatride.env.example
+*.jks
+*.keystore
+local.properties
+# Models and generated data
+models/
+.runtime/
+recordings/
+*.wav
+*.log
+*.apk
+*.aab
+*.zip
+.venv*/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.gradle/
+**/build/
+.tools/
+dist/
+.DS_Store

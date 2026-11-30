@@ -1,0 +1,3 @@
+# Optional Piper fallback; Kokoro uses its separately installed bundle.
+-r requirements.txt
+piper-tts==1.3.0

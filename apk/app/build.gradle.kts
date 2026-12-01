@@ -13,7 +13,7 @@ android {
         targetSdk = 35
         // CI passes -PneatrideVersionName/-PneatrideVersionCode (tools/ci/compute-version.sh).
         versionCode = providers.gradleProperty("neatrideVersionCode").orNull?.toInt() ?: 2
-        versionName = providers.gradleProperty("neatrideVersionName").orNull ?: "0.2.0-prototype"
+        versionName = providers.gradleProperty("neatrideVersionName").orNull ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {

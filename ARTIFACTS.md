@@ -70,7 +70,7 @@ manual dispatch. It resolves one version per run with `tools/ci/compute-version.
 
 - tag builds use the tag without a leading `v` (`v0.3.1` → `0.3.1`);
 - branch builds use `<VERSION>+<branch>.<commit12>.<UTC YYYYMMDDHHMMSS>`, for example
-  `0.3.0+feat-neatride-server-startup.04c64d2924c2.20261201081649`.
+  `0.1.0+feat-neatride-server-startup.04c64d2924c2.20261201081649`.
 
 The base comes from the root `VERSION` file (keep `backend/pyproject.toml` in step;
 CI fails if they differ). The backend wheel and the APK `versionName` both carry

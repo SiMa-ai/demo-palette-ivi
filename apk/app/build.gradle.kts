@@ -11,8 +11,9 @@ android {
         applicationId = "ai.sima.codriver"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-prototype"
+        // CI passes -PneatrideVersionName/-PneatrideVersionCode (tools/ci/compute-version.sh).
+        versionCode = providers.gradleProperty("neatrideVersionCode").orNull?.toInt() ?: 2
+        versionName = providers.gradleProperty("neatrideVersionName").orNull ?: "0.2.0-prototype"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {

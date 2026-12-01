@@ -1,0 +1,213 @@
+name: NeatRide CI
+
+# Builds the backend wheel and the Android APK from one commit, stamps both with
+# the same version string (tools/ci/compute-version.sh), runs the tests, and
+# stores the outputs as GitHub Actions artifacts named neatride-<component>-<version>.
+#
+# Vulcan publishing is intentionally not wired yet (needs cross-org grants). The
+# publish-vulcan job at the bottom shows where it slots in.
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  version:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      kind: ${{ steps.version.outputs.kind }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            VERSION
+            tools/ci
+      - id: version
+        env:
+          # Name the PR head commit, not the synthetic merge commit.
+          VERSION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: tools/ci/compute-version.sh
+      - name: Summary
+        run: echo "### NeatRide version \`${{ steps.version.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  backend-test:
+    name: Backend tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt ruff
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Companion JS test
+        run: node tests/test_companion.js
+
+  backend-wheel:
+    name: Backend wheel
+    needs: [version, backend-test]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Stamp version
+        run: |
+          python -m pip install build packaging
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          from packaging.version import Version
+          version = os.environ["VERSION"]
+          Version(version)  # fail early if a tag is not PEP 440
+          base = Path("../VERSION").read_text().strip()
+          path = Path("pyproject.toml")
+          text = path.read_text()
+          current = re.search(r'^version = "([^"]+)"', text, re.M).group(1)
+          if current != base:
+              raise SystemExit(f"backend/pyproject.toml version {current} != VERSION {base}")
+          path.write_text(re.sub(r'^version = ".*"', f'version = "{version}"', text, count=1, flags=re.M))
+          PY
+      - name: Build wheel
+        run: python -m build --wheel --outdir dist .
+      - name: Smoke-test install
+        run: |
+          python -m venv /tmp/wheel-check
+          /tmp/wheel-check/bin/pip install dist/*.whl
+          cd /tmp && /tmp/wheel-check/bin/python -c "import importlib.metadata as m, neatride_service; print('neatride', m.version('neatride'))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neatride-backend-${{ env.VERSION }}
+          path: backend/dist/*.whl
+          if-no-files-found: error
+          retention-days: 30
+
+  apk:
+    name: Android APK
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEATRIDE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NEATRIDE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEATRIDE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NEATRIDE_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::warning::No signing secrets; building an unsigned APK for verification only."
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/neatride.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          {
+            echo "NEATRIDE_KEYSTORE=$keystore"
+            echo "NEATRIDE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "NEATRIDE_KEY_ALIAS=$KEY_ALIAS"
+            echo "NEATRIDE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Format check and unit tests
+        run: ./gradlew --no-daemon checkKotlinFormat testDebugUnitTest
+      - name: Android lint
+        # Non-blocking until the existing lint baseline is known; flip once green.
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintDebug
+      - name: Build release APK
+        run: |
+          # versionCode must increase between installs; the run number does.
+          ./gradlew --no-daemon assembleRelease \
+            -PneatrideVersionName="$VERSION" \
+            -PneatrideVersionCode=$((100 + GITHUB_RUN_NUMBER))
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          out=app/build/outputs/apk/release
+          if [[ -f "$out/app-release.apk" ]]; then
+            cp "$out/app-release.apk" "dist/NeatRide-$VERSION.apk"
+          else
+            cp "$out/app-release-unsigned.apk" "dist/NeatRide-$VERSION-unsigned.apk"
+          fi
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neatride-apk-${{ env.VERSION }}
+          path: apk/dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neatride-apk-reports-${{ github.run_id }}
+          path: |
+            apk/app/build/reports/
+            apk/app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Vulcan publishing slot. Enable once sima-neat grants this repository the
+  # artifact publisher role (OIDC trust + registered artifact root). It downloads
+  # the neatride-backend-*/neatride-apk-* artifacts above and pushes them to
+  # s3://<bucket>/<repo>/<branch>/<commit>/<artifact_folder>/.
+  #
+  # publish-vulcan:
+  #   needs: [version, backend-wheel, apk]
+  #   if: github.event_name == 'push'
+  #   permissions:
+  #     contents: read
+  #     actions: write
+  #     id-token: write
+  #   uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
+  #   with:
+  #     bucket: sima-neat-artifacts-dev
+  #     role_to_assume: ${{ vars.ARTIFACT_PUBLISHER_ROLE_ARN }}
+  #     environment_name: ${{ vars.VULCAN_ENV || 'dev' }}
+  #     artifact_pattern: neatride-*-${{ needs.version.outputs.version }}
+  #     artifact_glob: "**/*"
+  #     artifact_folder: artifacts
+  #     min_artifact_count: 2

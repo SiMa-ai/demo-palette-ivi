@@ -62,3 +62,24 @@ Package output goes to ignored `dist/`. The packager refuses dirty tracked sourc
 or untracked source files, so manifests cannot silently identify a different
 revision from their payload. CI wiring and registry descriptors are intentionally
 configured separately.
+
+## CI (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every branch push, `v*` tag, pull request and
+manual dispatch. It resolves one version per run with `tools/ci/compute-version.sh`:
+
+- tag builds use the tag without a leading `v` (`v0.3.1` → `0.3.1`);
+- branch builds use `<VERSION>+<branch>.<commit12>.<UTC YYYYMMDDHHMMSS>`, for example
+  `0.3.0+feat-neatride-server-startup.04c64d2924c2.20261201081649`.
+
+The base comes from the root `VERSION` file (keep `backend/pyproject.toml` in step;
+CI fails if they differ). The backend wheel and the APK `versionName` both carry
+the resolved string; pip normalizes `-` to `.` in the wheel filename. APK
+`versionCode` is `100 + run number`.
+
+Outputs are uploaded as `neatride-backend-<version>` (wheel) and
+`neatride-apk-<version>` (APK; suffixed `-unsigned` unless the
+`NEATRIDE_KEYSTORE_BASE64`, `NEATRIDE_STORE_PASSWORD`, `NEATRIDE_KEY_ALIAS` and
+`NEATRIDE_KEY_PASSWORD` secrets are set). Vulcan publishing through
+`sima-neat/.github` is stubbed as a commented `publish-vulcan` job until the
+cross-organization grants exist.

@@ -1,7 +1,8 @@
 # Component artifact contract
 
 The app name is Palette IVI. `backend` and `apk` are component identifiers beneath the
-project name selected for distribution; no registry namespace is assumed.
+project name selected for distribution. CI publishes both components beneath
+the registered Vulcan root `demo-ivi/`.
 
 ## Backend
 
@@ -80,6 +81,36 @@ the resolved string; pip normalizes `-` to `.` in the wheel filename. APK
 Outputs are uploaded as `neatride-backend-<version>` (wheel) and
 `neatride-apk-<version>` (APK; suffixed `-unsigned` unless the
 `NEATRIDE_KEYSTORE_BASE64`, `NEATRIDE_STORE_PASSWORD`, `NEATRIDE_KEY_ALIAS` and
-`NEATRIDE_KEY_PASSWORD` secrets are set). Vulcan publishing through
-`sima-neat/.github` is stubbed as a commented `publish-vulcan` job until the
-cross-organization grants exist.
+`NEATRIDE_KEY_PASSWORD` secrets are set).
+
+After both builds and their required tests succeed, push and manual runs call
+`sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main` in the
+selected GitHub environment (`staging` by default). Pull requests build and test
+without publishing.
+The shared workflow discovers the bucket, repository publisher role, KMS key,
+CloudFront settings and namespace from the Terraform-managed environment
+config. Push builds publish to staging. Manual runs can select staging or
+production. The config-reader role ARN is selected in the workflow source, so
+this cross-organization caller needs no Vulcan account variables.
+Do not add `ARTIFACT_PUBLISHER_ROLE_ARN` or `VULCAN_ENV` overrides.
+
+Vulcan must deploy the corresponding staging or production grant for the exact
+case-sensitive repository
+`SiMa-ai/demo-palette-ivi` and immutable OIDC subject
+`repo:SiMa-ai@54818805/demo-palette-ivi@1473769585:environment:<staging|stg|production|prod>`.
+The GitHub environment must match the selected staging or production target;
+Actions policy must allow the shared `sima-neat/.github` workflow. There is no
+dev publishing target.
+
+The publisher downloads only `neatride-*-$VERSION` from the current run, requires
+at least two files, and uploads to:
+
+```text
+s3://sima-neat-artifacts-<staging|production>/demo-ivi/<encoded-branch>/<commit12>/artifacts/
+```
+
+It generates a manifest, refreshes the branch index and verifies the uploaded
+files through CloudFront. GitHub build artifacts remain available for 30 days,
+including when publishing fails. APK reports are excluded from the publish
+pattern. An unsigned APK is a verification build, not an installable release;
+the public release gates in `RELEASE.md` still apply to customer distribution.

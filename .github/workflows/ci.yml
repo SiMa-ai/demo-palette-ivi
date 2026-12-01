@@ -4,8 +4,8 @@ name: NeatRide CI
 # the same version string (tools/ci/compute-version.sh), runs the tests, and
 # stores the outputs as GitHub Actions artifacts named neatride-<component>-<version>.
 #
-# Vulcan publishing is intentionally not wired yet (needs cross-org grants). The
-# publish-vulcan job at the bottom shows where it slots in.
+# Successful push and manual builds publish through the shared Vulcan workflow
+# using the Terraform-managed repository role and artifact namespace.
 
 on:
   push:
@@ -13,6 +13,13 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      vulcan_environment:
+        description: Vulcan publishing environment
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
 
 permissions:
   contents: read
@@ -190,24 +197,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Vulcan publishing slot. Enable once sima-neat grants this repository the
-  # artifact publisher role (OIDC trust + registered artifact root). It downloads
-  # the neatride-backend-*/neatride-apk-* artifacts above and pushes them to
-  # s3://<bucket>/<repo>/<branch>/<commit>/<artifact_folder>/.
-  #
-  # publish-vulcan:
-  #   needs: [version, backend-wheel, apk]
-  #   if: github.event_name == 'push'
-  #   permissions:
-  #     contents: read
-  #     actions: write
-  #     id-token: write
-  #   uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
-  #   with:
-  #     bucket: sima-neat-artifacts-dev
-  #     role_to_assume: ${{ vars.ARTIFACT_PUBLISHER_ROLE_ARN }}
-  #     environment_name: ${{ vars.VULCAN_ENV || 'dev' }}
-  #     artifact_pattern: neatride-*-${{ needs.version.outputs.version }}
-  #     artifact_glob: "**/*"
-  #     artifact_folder: artifacts
-  #     min_artifact_count: 2
+  publish-vulcan:
+    name: Publish Vulcan artifacts
+    needs: [version, backend-wheel, apk]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
+    with:
+      environment_name: ${{ inputs.vulcan_environment || 'staging' }}
+      config_reader_role_arn: ${{ inputs.vulcan_environment == 'production' && 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' || 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' }}
+      artifact_pattern: neatride-*-${{ needs.version.outputs.version }}
+      artifact_glob: "**/*"
+      artifact_folder: artifacts
+      min_artifact_count: 2
+      cleanup_github_artifacts: false

@@ -67,7 +67,9 @@ configured separately.
 ## CI (GitHub Actions)
 
 `.github/workflows/ci.yml` runs on every branch push, `v*` tag, pull request and
-manual dispatch. It resolves one version per run with `tools/ci/compute-version.sh`:
+manual dispatch. Same-repository PR events skip the jobs because their branch
+push already runs CI; fork PRs still build and test without publishing.
+It resolves one version per run with `tools/ci/compute-version.sh`:
 
 - tag builds use the tag without a leading `v` (`v0.3.1` → `0.3.1`);
 - branch builds use `<VERSION>+<branch>.<commit12>.<UTC YYYYMMDDHHMMSS>`, for example

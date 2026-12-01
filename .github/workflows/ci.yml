@@ -17,8 +17,8 @@ on:
       vulcan_environment:
         description: Vulcan publishing environment
         type: choice
-        options: [staging, production]
-        default: staging
+        options: [production, staging]
+        default: production
         required: true
 
 permissions:
@@ -207,8 +207,8 @@ jobs:
       id-token: write
     uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
     with:
-      environment_name: ${{ inputs.vulcan_environment || 'staging' }}
-      config_reader_role_arn: ${{ inputs.vulcan_environment == 'production' && 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' || 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' }}
+      environment_name: ${{ inputs.vulcan_environment || 'production' }}
+      config_reader_role_arn: ${{ inputs.vulcan_environment == 'staging' && 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' || 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' }}
       artifact_pattern: neatride-*-${{ needs.version.outputs.version }}
       artifact_glob: "**/*"
       artifact_folder: artifacts
@@ -224,7 +224,7 @@ jobs:
       id-token: write
     uses: sima-neat/.github/.github/workflows/vulcan-update-latest-artifacts.yml@main
     with:
-      environment_name: ${{ inputs.vulcan_environment || 'staging' }}
-      config_reader_role_arn: ${{ inputs.vulcan_environment == 'production' && 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' || 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' }}
+      environment_name: ${{ inputs.vulcan_environment || 'production' }}
+      config_reader_role_arn: ${{ inputs.vulcan_environment == 'staging' && 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' || 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' }}
       artifact_folder: artifacts
       validate_manifest: true

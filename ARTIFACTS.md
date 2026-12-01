@@ -85,12 +85,11 @@ Outputs are uploaded as `neatride-backend-<version>` (wheel) and
 
 After both builds and their required tests succeed, push and manual runs call
 `sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main` in the
-selected GitHub environment (`staging` by default). Pull requests build and test
+selected GitHub environment (`production` by default). Pull requests build and test
 without publishing.
 The shared workflow discovers the bucket, repository publisher role, KMS key,
 CloudFront settings and namespace from the Terraform-managed environment
-config. Push builds publish to staging. Manual runs can select staging or
-production. The config-reader role ARN is selected in the workflow source, so
+config. Push builds publish to production. Manual runs default to production and can explicitly select staging. The config-reader role ARN is selected in the workflow source, so
 this cross-organization caller needs no Vulcan account variables.
 Do not add `ARTIFACT_PUBLISHER_ROLE_ARN` or `VULCAN_ENV` overrides.
 

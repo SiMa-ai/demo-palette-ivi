@@ -1,7 +1,7 @@
 # Component artifact contract
 
 The app name is NeatRide. `backend` and `apk` are component identifiers beneath the
-project name selected by the Vulcan integration; no registry namespace is assumed.
+project name selected for distribution; no registry namespace is assumed.
 
 ## Backend
 
@@ -24,7 +24,7 @@ component, full source revision and SHA-256 file hashes. It excludes model weigh
 local configuration, recordings, virtual environments and generated outputs.
 Dependencies and SDK-compatible `pyneat` must be provisioned on the target as
 specified in the backend README. This is a source payload, not an offline bundle.
-The Vulcan installer should preserve user configuration across upgrades and must
+The component installer should preserve user configuration across upgrades and must
 not start microphone/camera capture without configured device paths.
 
 ## APK
@@ -52,7 +52,7 @@ identity across versions; Android versionCode must increase for releases.
 ## Pipeline responsibilities
 
 - Build both components from one clean commit and pin them to that revision.
-- Attach both outputs to the same branch/release selection in Vulcan.
+- Attach both outputs to the same branch/release selection in the distribution service.
 - Provision backend dependencies, install locations, lifecycle and upgrade policy.
 - Manage signing secrets and Android package/version policy.
 - Resolve external model identifiers/checksums before release.
@@ -61,4 +61,4 @@ identity across versions; Android versionCode must increase for releases.
 Package output goes to ignored `dist/`. The packager refuses dirty tracked source
 or untracked source files, so manifests cannot silently identify a different
 revision from their payload. CI wiring and registry descriptors are intentionally
-left to the Vulcan owner.
+configured separately.

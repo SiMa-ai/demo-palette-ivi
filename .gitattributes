@@ -1,0 +1,3 @@
+# Preserve upstream Windows wrapper line endings and bundled license text.
+apk/gradlew.bat -text whitespace=cr-at-eol
+apk/app/src/main/assets/licenses/* -whitespace

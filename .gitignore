@@ -23,3 +23,6 @@ __pycache__/
 .tools/
 dist/
 .DS_Store
+
+# Kotlin compiler session state
+.kotlin/

@@ -16,7 +16,6 @@ class CockpitModel
 @JvmOverloads
 constructor(
     app: Application,
-    private val audio: SpeechAudio = LocalAudio(app),
     val maps: MapServices = MapServices(app),
 ) : AndroidViewModel(app) {
     private data class StreamUi(val text: String, val stats: String, val timing: RequestTiming)
@@ -533,7 +532,6 @@ constructor(
     var voices by mutableStateOf(listOf("default" to "Default server voice"))
         private set
 
-    var liveCaptions by mutableStateOf(prefs.getBoolean("live-captions", true))
     var largeCaptions by mutableStateOf(prefs.getBoolean("large-captions", false))
     var reduceMotion by mutableStateOf(prefs.getBoolean("reduce-motion", false))
     var keepCaptions by mutableStateOf(prefs.getBoolean("keep-captions", true))
@@ -558,7 +556,6 @@ constructor(
             .putString("voice-id", voiceId)
             .putString("voice-style", voiceStyle)
             .putFloat("voice-speed", voiceSpeed)
-            .putBoolean("live-captions", liveCaptions)
             .putBoolean("large-captions", largeCaptions)
             .putBoolean("reduce-motion", reduceMotion)
             .putBoolean("keep-captions", keepCaptions)
@@ -595,10 +592,8 @@ constructor(
         speakingText = "Hello. I’m NeatRide, your companion for the road."
         reply = speakingText
         transcript = ""
-        val pendingWake = pauseWake()
         speechJob = viewModelScope.launch {
             speaking = true
-            pendingWake?.join()
             try {
                 playReply(speakingText)
             } catch (e: Exception) {
@@ -614,77 +609,8 @@ constructor(
     private var speechJob: Job? = null
     private var captureJob: Job? = null
     private var connectionJob: Job? = null
-    private var microphoneJob: Job? = null
     private var modeJob: Job? = null
     private var foreground = true
-    var microphoneSensitivity by mutableStateOf(prefs.getString("mic-sensitivity", "Default")!!)
-        private set
-
-    var energyTesting by mutableStateOf(false)
-        private set
-
-    var energyReading by mutableStateOf<EnergyReading?>(null)
-        private set
-
-    var energySpeaker by mutableStateOf("")
-    val energyResults = mutableStateListOf<String>()
-    private var energyJob: Job? = null
-    private val energyHandler = android.os.Handler(android.os.Looper.getMainLooper())
-
-    private fun sensitivityScale() =
-        when (microphoneSensitivity) {
-            "Sensitive" -> .6
-            "Noisy room" -> 1.4
-            else -> 1.0
-        }
-
-    fun configureMicrophoneSensitivity(value: String) {
-        if (energyTesting || recording || wakeListening) return
-        microphoneSensitivity = value
-        prefs.edit().putString("mic-sensitivity", value).apply()
-        audio.energyMonitor(sensitivityScale(), null)
-    }
-
-    init {
-        audio.energyMonitor(sensitivityScale(), null)
-    }
-
-    fun testMicrophoneEnergy() {
-        if (energyTesting) {
-            energyJob?.cancel()
-            audio.stopRecording()
-            return
-        }
-        if (busy || recording || speaking) return
-        energyTesting = true
-        energyReading = null
-        val label = energySpeaker.trim().ifBlank { "Speaker ${energyResults.size+1}" }
-        val pending = pauseWake()
-        energyJob = viewModelScope.launch {
-            try {
-                pending?.join()
-                audio.energyMonitor(sensitivityScale()) { reading ->
-                    energyHandler.post { if (energyTesting) energyReading = reading }
-                }
-                audio.listeningCues(false, volume)
-                val clip = audio.record() // Diagnostic only: never sent to STT or the assistant.
-                yield()
-                val r = energyReading
-                energyResults.add(
-                    0,
-                    "$label · $microphoneSensitivity · ${if(clip.isNotEmpty())"Speech detected" else "No speech detected"} · peak RMS ${r?.peak?.toInt() ?: 0} · threshold ${r?.threshold?.toInt() ?: 0}",
-                )
-                while (energyResults.size > 8) energyResults.removeAt(energyResults.lastIndex)
-            } catch (e: Exception) {
-                if (e !is CancellationException) showNotice(e.message ?: "Microphone test failed")
-            } finally {
-                audio.energyMonitor(sensitivityScale(), null)
-                energyTesting = false
-                wakeAfter = SystemClock.elapsedRealtime() + 900
-            }
-        }
-    }
-
     var deviceAudio by mutableStateOf(false)
         private set
 
@@ -695,7 +621,6 @@ constructor(
     private val speakerMutex = Mutex()
 
     private suspend fun playReply(text: String, onStart: () -> Unit = {}): Long {
-        val start = SystemClock.elapsedRealtime()
         if (deviceAudio) {
             voicePhase = "Speaking"
             return speakerMutex.withLock {
@@ -713,11 +638,7 @@ constructor(
                     .toLong()
             }
         }
-        val wav = backend.speech(text, voiceId, voiceSpeed, voiceStyle)
-        val synthesis = SystemClock.elapsedRealtime() - start
-        voicePhase = "Speaking"
-        audio.play(wav, volume, onStart)
-        return synthesis
+        error("Connect to Modalix with device audio enabled for spoken replies.")
     }
 
     private suspend fun pollDeviceAudio() {
@@ -814,9 +735,6 @@ constructor(
     var handsFree by mutableStateOf(prefs.getBoolean("hands-free", false))
         private set
 
-    var localWake by mutableStateOf(prefs.getBoolean("local-wake", false))
-        private set
-
     var m6BargeAvailable by mutableStateOf(false)
         private set
 
@@ -828,72 +746,21 @@ constructor(
         prefs.edit().putBoolean("m6-barge-in", enabled).apply()
     }
 
-    var bargeIn by mutableStateOf(prefs.getBoolean("wake-barge-in", false))
-        private set
-
-    private var wakeHandling = false
     private var interruptJob: Deferred<Unit>? = null
-
-    fun configureBargeIn(enabled: Boolean) {
-        configureHandsFree(false)
-        bargeIn = enabled
-        prefs.edit().putBoolean("wake-barge-in", enabled).apply()
-        audio.configureVad(localWake, localWake && bargeIn)
-    }
-
-    init {
-        audio.configureVad(localWake, localWake && bargeIn)
-    }
-
     var wakeDiagnostic by mutableStateOf("")
         private set
-
-    fun configureLocalWake(enabled: Boolean) {
-        configureHandsFree(false)
-        localWake = enabled
-        audio.configureVad(localWake, localWake && bargeIn)
-        prefs.edit().putBoolean("local-wake", enabled).apply()
-        wakeDiagnostic = ""
-    }
 
     var wakeListening by mutableStateOf(false)
         private set
 
-    private var wakeJob: Job? = null
-    private var wakeAfter = 0L
-
     fun configureHandsFree(enabled: Boolean) {
+        if (enabled && (!deviceAudio || !connected)) {
+            notice = "Connect to Modalix with device audio enabled to use Hey SiMa."
+            return
+        }
         handsFree = enabled
         prefs.edit().putBoolean("hands-free", enabled).apply()
-        if (!enabled) pauseWake()
     }
-
-    private fun pauseWake(): Job? {
-        val pending = wakeJob
-        if (pending?.isActive == true) {
-            pending.cancel()
-            audio.stopRecording()
-            backend.cancelAsr()
-        }
-        wakeAfter = SystemClock.elapsedRealtime() + 900
-        return pending
-    }
-
-    private fun wakeEligible() =
-        !deviceAudio &&
-            !energyTesting &&
-            handsFree &&
-            foreground &&
-            connected &&
-            asr &&
-            !demo &&
-            (wakeHandling ||
-                (!recording &&
-                    !stopping &&
-                    microphoneJob?.isActive != true &&
-                    ((localWake && bargeIn && (turnJob?.isActive == true || speaking)) ||
-                        (!busy && !speaking && !voiceConversation && !awaitingFollowUp)))) &&
-            SystemClock.elapsedRealtime() >= wakeAfter
 
     private fun interruptForWake() {
         val oldTurn = turnJob
@@ -902,7 +769,6 @@ constructor(
         voiceConversation = false
         awaitingFollowUp = false
         oldSpeech?.cancel()
-        audio.stopPlayback()
         backend.cancelTurn()
         oldTurn?.cancel()
         interruptJob = viewModelScope.async {
@@ -929,58 +795,6 @@ constructor(
                 voicePhase = "Listening"
             } finally {
                 stopping = false
-            }
-        }
-    }
-
-    private fun listenForWake() {
-        wakeJob = viewModelScope.launch {
-            var activation: String? = null
-            var sttMs = 0L
-            try {
-                wakeListening = true
-                audio.listeningCues(false, volume)
-                val wav =
-                    if (localWake)
-                        audio.recordForWake { computeMs ->
-                            withContext(Dispatchers.Main) {
-                                wakeHandling = true
-                                voiceOverlay = showBubbles
-                                voicePhase = "Listening"
-                                transcript = ""
-                                reply = ""
-                                wakeDiagnostic =
-                                    "Hey SiMa + Silero detected · ${computeMs} ms detection-frame processing"
-                                if (bargeIn && (busy || speaking)) interruptForWake()
-                            }
-                        }
-                    else audio.record()
-                ensureActive()
-                interruptJob?.await()
-                interruptJob = null
-                if (wav.isNotEmpty()) {
-                    val start = SystemClock.elapsedRealtime()
-                    val text = backend.transcribe(wav)
-                    ensureActive()
-                    sttMs = SystemClock.elapsedRealtime() - start
-                    if (wakeEligible())
-                        activation =
-                            WakePhrase.command(text) ?: if (localWake) text.trim() else null
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                configureHandsFree(false)
-                notice =
-                    "Hands-free listening paused: ${e.message}. Reconnect or check microphone permission, then enable it again."
-            } finally {
-                wakeListening = false
-                wakeHandling = false
-                if (activation == null) voiceOverlay = false
-            }
-            wakeJob = null
-            activation?.let { command ->
-                voiceConversation = true
-                if (command.isBlank()) microphone(followUp = true) else send(command, sttMs)
             }
         }
     }
@@ -1069,9 +883,7 @@ constructor(
                             delay(1000)
                         } else delay(100)
                     }
-                } else if (wakeEligible()) {
-                    if (wakeJob?.isActive != true) listenForWake()
-                } else if (wakeJob?.isActive == true) pauseWake()
+                }
             }
         }
         viewModelScope.launch {
@@ -1252,11 +1064,6 @@ constructor(
                         }
                     }
                 }
-                if (deviceAudio) {
-                    pauseWake()
-                    audio.stopRecording()
-                    audio.configureVad(false, false)
-                }
                 tts = capabilities?.optBoolean("tts_enabled") == true
                 runCatching { backend.json("/v1/audio/voices").getJSONArray("voices") }
                     .onSuccess { list ->
@@ -1297,7 +1104,6 @@ constructor(
         connectionJob?.cancel()
         stopCamera()
         speechJob?.cancel()
-        audio.close()
         demo = true
         connected = false
         asr = false
@@ -1488,11 +1294,6 @@ constructor(
     fun foreground(active: Boolean) {
         foreground = active
         if (!active) {
-            pauseWake()
-            energyJob?.cancel()
-            audio.stopRecording()
-        }
-        if (!active) {
             mapJob?.cancel()
             mapBusy = false
             music.pause()
@@ -1503,7 +1304,6 @@ constructor(
     }
 
     fun send(text: String = question, sttMs: Long? = null) {
-        pauseWake()
         val value = text.trim()
         if (value.isEmpty() || busy || recording) return
         localFunction(value)?.let {
@@ -1843,7 +1643,6 @@ constructor(
             viewModelScope.launch { runCatching { backend.json("/api/device-audio/stop", "POST") } }
         interruptJob?.cancel()
         interruptJob = null
-        pauseWake()
         voiceConversation = false
         awaitingFollowUp = false
         followUpJob?.cancel()
@@ -1852,12 +1651,9 @@ constructor(
             mapBusy = false
         }
         voiceOverlay = false
-        microphoneJob?.cancel()
         modeJob?.cancel()
         captureJob?.cancel()
-        audio.stopRecording()
         speechJob?.cancel()
-        audio.stopPlayback()
         backend.cancelAsr()
         backend.cancelTurn()
         turnJob?.cancel()
@@ -1928,106 +1724,10 @@ constructor(
             }
             return
         }
-        if (recording) {
-            audio.stopRecording()
-            return
-        }
-        if (busy || speaking) {
-            stop()
-            return
-        }
-        if (demo || !connected || !asr) {
-            notice = "Whisper is not enabled on the connected Modalix server. Use text for now."
-            return
-        }
-        if (!followUp) followUpJob?.cancel()
-        val pendingWake = pauseWake()
-        voiceConversation = true
-        awaitingFollowUp = followUp
-        microphoneJob = viewModelScope.launch {
-            var handedOff = false
-            recording = true
-            touch()
-            if (!followUp) metrics = ""
-            transcript = ""
-            if (!followUp) reply = ""
-            speakingText = ""
-            voicePhase = "Listening"
-            voiceOverlay = showBubbles
-            var previewJob: Job? = null
-            val captureScope = this
-            try {
-                pendingWake?.join()
-                ensureActive()
-                audio.listeningCues(listeningSounds, volume)
-                val wav = audio.recordWithUpdates { preview, level ->
-                    microphoneLevel = level
-                    if (liveCaptions && preview != null && previewJob?.isActive != true) {
-                        previewJob = captureScope.launch {
-                            try {
-                                val partial = backend.transcribe(preview)
-                                if (recording) transcript = partial
-                            } catch (e: Exception) {
-                                if (e is CancellationException) throw e
-                            }
-                        }
-                    }
-                }
-                ensureActive()
-                if (wav.isEmpty()) {
-                    voiceConversation = false
-                    awaitingFollowUp = false
-                    voiceOverlay = false
-                    if (!followUp) notice = "No speech detected. Tap the microphone to try again."
-                    return@launch
-                }
-                awaitingFollowUp = false
-                voicePhase = "Transcribing"
-                microphoneLevel = 0f
-                recording = false
-                operationBusy = true
-                previewJob?.join()
-                val sttStart = SystemClock.elapsedRealtime()
-                val text = backend.transcribe(wav)
-                ensureActive()
-                transcript = text
-                val finalSttMs = SystemClock.elapsedRealtime() - sttStart
-                android.util.Log.i(
-                    "NeatRideAudio",
-                    "Final transcription: characters=${text.trim().length}, foreground=$foreground",
-                )
-                if (text.isBlank()) {
-                    voiceConversation = false
-                    voiceOverlay = false
-                    if (!followUp) notice = "No words recognized. Please try again."
-                    return@launch
-                }
-                if (foreground) {
-                    operationBusy = false
-                    send(text, sttMs = finalSttMs)
-                    handedOff = true
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (e is ExpiredSessionException) {
-                    connected = false
-                    asr = false
-                    tts = false
-                    notice = "Server restarted. Reconnect in Settings, then repeat your command."
-                } else notice = e.message ?: "Could not record speech"
-            } finally {
-                previewJob?.cancel()
-                recording = false
-                microphoneLevel = 0f
-                if (!handedOff) {
-                    operationBusy = false
-                    voicePhase = "Ready"
-                    voiceConversation = false
-                    awaitingFollowUp = false
-                    voiceOverlay = false
-                }
-            }
-        }
+        voiceConversation = false
+        awaitingFollowUp = false
+        voiceOverlay = false
+        notice = "Connect to Modalix with device audio enabled to use the microphone."
     }
 
     private fun executeModelCommand(
@@ -2294,12 +1994,9 @@ constructor(
     }
 
     override fun onCleared() {
-        energyJob?.cancel()
-        wakeJob?.cancel()
         mapJob?.cancel()
         maps.close()
         music.release()
-        audio.release()
         backend.cancelCamera()
         backend.cancelTurn()
         backend.cancelAsr()

@@ -25,7 +25,6 @@ TREES = [
     "scripts",
     "app/src/main",
     "app/src/test",
-    "app/libs",
     "assets-provenance",
 ]
 

@@ -528,7 +528,7 @@ private fun SettingsDetails(m: CockpitModel, section: String) {
                     )
                 }
                 Text(
-                    "The tablet sends audio and text over your local network. Models run on Modalix.",
+                    "The tablet exchanges commands and status over your local network. Microphone input and speech processing run on Modalix.",
                     Modifier.padding(top = 20.dp),
                     color = Muted,
                     style = MaterialTheme.typography.bodyMedium,
@@ -650,31 +650,13 @@ private fun SettingsDetails(m: CockpitModel, section: String) {
                 )
             }
             "Sound & voice" -> {
-                val wakePermission =
-                    androidx.activity.compose.rememberLauncherForActivityResult(
-                        androidx.activity.result.contract.ActivityResultContracts
-                            .RequestPermission()
-                    ) { granted ->
-                        m.configureHandsFree(granted)
-                        if (!granted) m.showNotice("Allow microphone access to enable Hey SiMa.")
-                    }
-                if (!m.deviceAudio) {
-                    SettingSwitch("Local wake detector · experimental", m.localWake) {
-                        m.configureLocalWake(!m.localWake)
-                    }
-                    Text(
-                        if (m.localWake)
-                            "Hey SiMa is detected on the tablet. Whisper and Gemma4 stay on Modalix. Enable hands-free below. Silero detects speech; echo cancellation is requested on the microphone."
-                        else "Whisper-based activation on Modalix.",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                } else
-                    Text(
-                        "AIMIC-M6 · microphone and speaker on Modalix. Tablet microphone is off.",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                Text(
+                    if (m.deviceAudio && m.connected)
+                        "Microphone, wake detection and speech run on Modalix. Tablet microphone is off."
+                    else "Connect to Modalix with device audio enabled to use voice controls.",
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 if (m.wakeDiagnostic.isNotBlank())
                     Text(
                         m.wakeDiagnostic,
@@ -691,124 +673,16 @@ private fun SettingsDetails(m: CockpitModel, section: String) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                if (!m.deviceAudio && m.localWake)
-                    SettingSwitch("Wake-word barge-in · experimental", m.bargeIn) {
-                        m.configureBargeIn(!m.bargeIn)
+                if (m.deviceAudio && m.connected) {
+                    SettingSwitch("Hands-free · Hey SiMa", m.handsFree) {
+                        m.configureHandsFree(!m.handsFree)
                     }
-                SettingSwitch("Hands-free · Hey SiMa", m.handsFree) {
-                    if (m.handsFree) m.configureHandsFree(false)
-                    else if (m.deviceAudio) m.configureHandsFree(true)
-                    else wakePermission.launch(android.Manifest.permission.RECORD_AUDIO)
-                }
-                Text(
-                    if (m.handsFree)
-                        "${if(m.wakeListening) "Listening for Hey SiMa" else "Hey SiMa enabled"} · only while this app is open."
-                    else if (m.localWake)
-                        "Say Hey SiMa followed by your request. Audio stays local until the keyword is detected."
-                    else
-                        "Say Hey SiMa followed by your request. Speech is sent to Whisper on Modalix to detect the phrase; silence is not sent.",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-
-                if (!m.deviceAudio) {
-                    val energyPermission =
-                        androidx.activity.compose.rememberLauncherForActivityResult(
-                            androidx.activity.result.contract.ActivityResultContracts
-                                .RequestPermission()
-                        ) { granted ->
-                            if (granted) m.testMicrophoneEnergy()
-                            else m.showNotice("Allow microphone access to test speech detection.")
-                        }
                     Text(
-                        "Microphone check",
-                        Modifier.padding(top = 24.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        "Stay quiet briefly, then say Hey SiMa at your normal distance. This test measures audio only; it does not send a command or save a recording.",
+                        if (m.handsFree) "Hey SiMa enabled on Modalix while this app is open."
+                        else "Enable to start a conversation with Hey SiMa.",
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OutlinedTextField(
-                        m.energySpeaker,
-                        { m.energySpeaker = it.take(30) },
-                        label = { Text("Speaker label (optional)") },
-                        singleLine = true,
-                        enabled = !m.energyTesting,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        listOf("Sensitive", "Default", "Noisy room").forEach { value ->
-                            FilterChip(
-                                m.microphoneSensitivity == value,
-                                { m.configureMicrophoneSensitivity(value) },
-                                { Text(value) },
-                                enabled = !m.energyTesting && !m.recording && !m.wakeListening,
-                            )
-                        }
-                    }
-                    Text(
-                        if (m.localWake)
-                            "These presets measure microphone energy only. They do not change the local wake detector or Silero thresholds."
-                        else
-                            "Sensitive lowers the detection threshold. Default restores the original setting. Applies to hands-free and mic-button capture.",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedButton(
-                            {
-                                if (m.energyTesting) m.testMicrophoneEnergy()
-                                else
-                                    energyPermission.launch(
-                                        android.Manifest.permission.RECORD_AUDIO
-                                    )
-                            },
-                            enabled = m.energyTesting || (!m.busy && !m.recording && !m.speaking),
-                        ) {
-                            Text(if (m.energyTesting) "Stop test" else "Test microphone")
-                        }
-                        TextButton(
-                            { m.energyResults.clear() },
-                            enabled = !m.energyTesting && m.energyResults.isNotEmpty(),
-                        ) {
-                            Text("Clear results")
-                        }
-                    }
-                    m.energyReading?.let { r ->
-                        Text(
-                            if (m.energyTesting)
-                                if (r.speech) "Speech detected — pause to finish"
-                                else "Listening — say Hey SiMa"
-                            else "Test finished",
-                            color = Amber,
-                        )
-                        Text(
-                            "RMS ${r.rms.toInt()} / threshold ${r.threshold.toInt()} · qualifying audio ${r.qualifyingMs} / 240 ms",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted,
-                        )
-                        LinearProgressIndicator(
-                            progress = {
-                                (r.rms / r.threshold.coerceAtLeast(1.0) / 2)
-                                    .toFloat()
-                                    .coerceIn(0f, 1f)
-                            },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            color = Amber,
-                        )
-                    }
-                    m.energyResults.forEach {
-                        Text(
-                            it,
-                            Modifier.padding(vertical = 4.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                 }
                 Spacer(Modifier.height(24.dp))
                 Text("Assistant voice", style = MaterialTheme.typography.titleLarge)
@@ -899,17 +773,13 @@ private fun SettingsDetails(m: CockpitModel, section: String) {
                     m.spoken = !m.spoken
                     m.saveAudio()
                 }
-                SettingSwitch("Live transcription previews", m.liveCaptions) {
-                    m.liveCaptions = !m.liveCaptions
-                    m.saveVoiceSettings()
-                }
                 Text(
-                    "English · Whisper and Piper run on Modalix. Preview captions update about every two seconds and may change. Turn previews off to reduce speech requests.",
+                    "Speech recognition and voice synthesis run on Modalix. Recognized words appear when the server returns the transcript.",
                     Modifier.padding(top = 12.dp),
                     color = Muted,
                 )
                 Text(
-                    "Tap the microphone and speak. Your message sends automatically after a short pause. Enable hands-free above to start with Hey SiMa.",
+                    "With Modalix connected, tap the microphone and speak into the devkit microphone. Your message sends after a short pause. Enable hands-free to start with Hey SiMa.",
                     Modifier.padding(top = 12.dp),
                     color = Muted,
                 )
@@ -952,7 +822,7 @@ private fun SettingsDetails(m: CockpitModel, section: String) {
                     }
                 }
                 Text(
-                    "Clears conversation and captured-image context while the app is open and idle. Audio clips are sent to Modalix; the app does not save recordings.",
+                    "Clears conversation and captured-image context while the app is open and idle. Audio capture is handled on Modalix; the tablet does not record microphone audio.",
                     Modifier.padding(vertical = 16.dp),
                     color = Muted,
                 )

@@ -27,14 +27,8 @@ Generated vehicle/cabin artwork prompts are recorded in assets-provenance/.
 Brand marks and generated artwork are not assigned an open-source license by this
 cleanup; confirm the project's intended license and redistribution authorization.
 
-## Optional local speech assets
+## Speech runtime
 
-app/libs/sherpa-onnx-2.0.1.aar and app/src/main/assets/wake/* are included for
-reproducible compilation/runtime. Their hashes are in the source manifest.
-Upstream runtime: https://github.com/k2-fsa/sherpa-onnx
-VAD upstream: https://github.com/snakers4/silero-vad
-Exact binary/model acquisition receipts and their applicable notices still need
-verification before public release. A hash proves identity, not licensing.
-
-The source archive is a review/build candidate until these provenance checks and
-the first-party source license are completed; it is not a public-release approval.
+The APK no longer bundles sherpa-onnx, ONNX Runtime, local wake models or Silero.
+Speech processing is provided by the separately configured Modalix backend;
+its external dependencies retain their own licensing requirements.

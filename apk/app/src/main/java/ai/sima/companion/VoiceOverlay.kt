@@ -142,7 +142,6 @@ fun VoiceOverlay(m: CockpitModel, modifier: Modifier = Modifier, reducedMotion: 
                         if (m.awaitingFollowUp) "Anything else? I’m listening."
                         else if (m.deviceAudio)
                             "Listening on M6. Your message sends after a short pause."
-                        else if (m.liveCaptions) "Speak naturally. Captions update as you talk."
                         else "Listening. Your message sends after a short pause.",
                         color = Muted,
                         style = MaterialTheme.typography.bodyLarge,

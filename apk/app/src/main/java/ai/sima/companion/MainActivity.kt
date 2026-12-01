@@ -1,13 +1,11 @@
 package ai.sima.companion
 
-import android.Manifest
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -52,11 +50,6 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val model: CockpitModel by viewModels()
-    private val permission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) model.microphone()
-            else model.showNotice("Allow microphone access to use push-to-talk.")
-        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +60,7 @@ class MainActivity : ComponentActivity() {
             Page.entries.find { it.name.equals(name, true) }?.let(model::navigate)
         }
         setContent {
-            NeatRideTheme { Cockpit(model) { permission.launch(Manifest.permission.RECORD_AUDIO) } }
+            NeatRideTheme { Cockpit(model) { model.microphone() } }
         }
     }
 

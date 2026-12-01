@@ -1,7 +1,5 @@
 package ai.sima.companion
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -69,15 +67,6 @@ class ProtocolTest {
         assertEquals(Function.PARKING, localFunction("Help me park"))
         assertNull(localFunction("Do not start parking assist"))
         assertNull(localFunction("What does look around mean?"))
-    }
-
-    @Test
-    fun wavHeaderMatchesPcmPayload() {
-        val result = pcmWav(ByteArray(3200))
-        assertEquals("RIFF", String(result.copyOfRange(0, 4)))
-        assertEquals(3244, result.size)
-        assertEquals(16000, ByteBuffer.wrap(result, 24, 4).order(ByteOrder.LITTLE_ENDIAN).int)
-        assertEquals(3200, ByteBuffer.wrap(result, 40, 4).order(ByteOrder.LITTLE_ENDIAN).int)
     }
 
     @Test

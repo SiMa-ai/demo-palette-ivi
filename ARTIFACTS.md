@@ -1,125 +1,121 @@
-# Component artifact contract
+# demo-palette-ivi component packages
 
-The app name is Palette IVI. `backend` and `apk` are component identifiers beneath the
-project name selected for distribution. CI publishes both components beneath
-the registered Vulcan root `demo-ivi/`.
+The application is named Palette IVI.
 
-## Backend
+CI publishes the DevKit backend and Android APK in one versioned Vulcan package,
+under the registered `demo-ivi` namespace. Files are directly in the commit
+folder, with no `artifacts/` subdirectory:
 
-Working directory: `backend/`.
-
-```sh
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -p 'test_*.py'
-node tests/test_companion.js
-```
-
-From the repository root, package the tracked backend source:
-
-```sh
-python3 tools/package-artifact.py backend
-```
-
-The archive contains a top-level `backend/` directory plus `artifact.json` with
-component, full source revision and SHA-256 file hashes. It excludes model weights,
-local configuration, recordings, virtual environments and generated outputs.
-Dependencies and SDK-compatible `pyneat` must be provisioned on the target as
-specified in the backend README. This is a source payload, not an offline bundle.
-The component installer should preserve user configuration across upgrades and must
-not start microphone/camera capture without configured device paths.
-
-## APK
-
-Working directory: `apk/`. Requires JDK 17 and Android SDK 35.
-
-```sh
-./gradlew checkKotlinFormat testDebugUnitTest assembleRelease
-```
-
-Provide the four signing variables listed in the APK README through CI secrets.
-Without them, Gradle produces an unsigned build for verification only. For an
-installable component, put Android's `apksigner` on PATH and package the signed APK:
-
-```sh
-python3 tools/package-artifact.py apk --apk-file apk/app/build/outputs/apk/release/app-release.apk
-```
-
-The packager verifies the signature, then creates an archive containing
-`NeatRide.apk` and the same revision/hash manifest format. Install through the
-pipeline's Android delivery mechanism (for host-side testing: `adb install -r`).
-Never package an unsigned APK as an installable artifact. Preserve the signing
-identity across versions; Android versionCode must increase for releases.
-
-## Pipeline responsibilities
-
-- Build both components from one clean commit and pin them to that revision.
-- Attach both outputs to the same branch/release selection in the distribution service.
-- Provision backend dependencies, install locations, lifecycle and upgrade policy.
-- Manage signing secrets and Android package/version policy.
-- Resolve external model identifiers/checksums before release.
-- Test the installed artifacts on Modalix and a tablet, including follow-ups.
-
-Package output goes to ignored `dist/`. The packager refuses dirty tracked source
-or untracked source files, so manifests cannot silently identify a different
-revision from their payload. CI wiring and registry descriptors are intentionally
-configured separately.
-
-## CI (GitHub Actions)
-
-`.github/workflows/ci.yml` runs on every branch push, `v*` tag, pull request and
-manual dispatch. Same-repository PR events skip the jobs because their branch
-push already runs CI; fork PRs still build and test without publishing.
-It resolves one version per run with `tools/ci/compute-version.sh`:
-
-- tag builds use the tag without a leading `v` (`v0.3.1` → `0.3.1`);
-- branch builds use `<VERSION>+<branch>.<commit12>.<UTC YYYYMMDDHHMMSS>`, for example
-  `0.1.0+feat-neatride-server-startup.04c64d2924c2.20261201081649`.
-
-The base comes from the root `VERSION` file (keep `backend/pyproject.toml` in step;
-CI fails if they differ). The backend wheel and the APK `versionName` both carry
-the resolved string; pip normalizes `-` to `.` in the wheel filename. APK
-`versionCode` is `100 + run number`.
-
-Outputs are uploaded as `neatride-backend-<version>` (wheel) and
-`neatride-apk-<version>` (APK; suffixed `-unsigned` unless the
-`NEATRIDE_KEYSTORE_BASE64`, `NEATRIDE_STORE_PASSWORD`, `NEATRIDE_KEY_ALIAS` and
-`NEATRIDE_KEY_PASSWORD` secrets are set).
-
-After both builds and their required tests succeed, push and manual runs call
-`sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main` in the
-selected GitHub environment (`production` by default). Pull requests build and test
-without publishing.
-The shared workflow discovers the bucket, repository publisher role, KMS key,
-CloudFront settings and namespace from the Terraform-managed environment
-config. Push builds publish to production. Manual runs default to production and can explicitly select staging. The config-reader role ARN is selected in the workflow source, so
-this cross-organization caller needs no Vulcan account variables.
-Do not add `ARTIFACT_PUBLISHER_ROLE_ARN` or `VULCAN_ENV` overrides.
-
-Vulcan must deploy the corresponding staging or production grant for the exact
-case-sensitive repository
-`SiMa-ai/demo-palette-ivi` and immutable OIDC subject
-`repo:SiMa-ai@54818805/demo-palette-ivi@1473769585:environment:<staging|stg|production|prod>`.
-The GitHub environment must match the selected staging or production target;
-Actions policy must allow the shared `sima-neat/.github` workflow. There is no
-dev publishing target.
-
-The publisher downloads only `neatride-*-$VERSION` from the current run, requires
-at least two files, and uploads to:
 
 ```text
-s3://sima-neat-artifacts-<staging|production>/demo-ivi/<encoded-branch>/<commit12>/artifacts/
+demo-ivi/<encoded-branch>/<commit12>/
+  metadata.json
+  metadata-apk.json
+  install-backend.sh
+  install-apk.sh
+  demo-ivi-backend-support.tar.gz
+  <backend>.whl
+  <tablet>.apk
+  manifest.json
+demo-ivi/<encoded-branch>/latest.tag
+demo-ivi/branches.json
 ```
 
-It generates a manifest, refreshes the branch index and verifies the uploaded
-files through CloudFront. GitHub build artifacts remain available for 30 days,
-including when publishing fails. APK reports are excluded from the publish
-pattern. An unsigned APK is a verification build, not an installable release;
-the public release gates in `RELEASE.md` still apply to customer distribution.
+Both metadata variants use the sima-cli package schema, relative resource paths,
+and SHA-256 checksums for every selected resource. They carry the same version
+and full source revision. `metadata.json` selects only the backend wheel,
+installer and support archive; `metadata-apk.json` selects only the APK and its
+installer. Model weights, recordings and private configuration are not bundled.
 
-After publication succeeds, `update-latest` calls the shared
-`vulcan-update-latest-artifacts.yml` workflow in the same environment. It verifies
-`demo-ivi/<encoded-branch>/<commit12>/artifacts/manifest.json` exists, then writes
-that 12-character commit SHA followed by a newline to
-`demo-ivi/<encoded-branch>/latest.tag` with `Cache-Control: no-store`.
-The marker identifies the commit folder, not the package version. Failed builds,
-pull requests and failed publications do not update it.
+## DevKit backend
+
+Run on a Modalix DevKit with an eLxr SDK-compatible runtime, Python 3.11+ and
+installed `pyneat` bindings:
+
+```sh
+sima-cli neat install 'demo-ivi@claude/project-thread-bxip99' --env production
+```
+
+The installer creates a virtual environment with access to the SDK's existing
+Python packages and installs the exact downloaded wheel and its dependencies.
+It selects `$HOME/pyneat/bin/python` when available; `PYNEAT_PYTHON` or
+`NEATRIDE_PYTHON` can explicitly select the compatible base interpreter.
+
+Runtime files go to `$HOME/.local/share/demo-ivi`, overridable with
+`DEMO_IVI_HOME`. The support archive provides launch scripts, configuration
+examples and optional wake dependencies. sima-cli extracts it to
+`demo-ivi-backend-support/` before invoking `install-backend.sh`.
+The installer preserves an existing `.env`, model directories and runtime data.
+It does not start services or microphone/camera capture.
+
+Configure model paths and device names using the installed README and `.env`,
+then start the backend manually:
+
+```sh
+NEATRIDE_PYTHON="$HOME/.local/share/demo-ivi/.venv/bin/python" \
+  bash "$HOME/.local/share/demo-ivi/scripts/start-demo.sh"
+```
+
+See [backend setup](backend/README.md) for model, speech and camera prerequisites.
+Model and installed-device acceptance tests remain necessary before a demo.
+
+## Android APK
+
+Run the APK variant on a Linux or macOS host with Android platform-tools and an
+Android 9+ tablet connected with USB debugging authorized:
+
+```sh
+sima-cli neat install 'demo-ivi@claude/project-thread-bxip99' --type apk --env production
+```
+
+The installer selects the single authorized tablet. For multiple connected
+Android devices, set `ANDROID_SERIAL` explicitly. It checks the selected
+Android API level, then uses `adb install -r`, preserving application data and
+letting Android enforce the existing signing identity. It does not uninstall
+an existing application, launch it, or change its backend address.
+
+CI produces a release-signed APK when all four release-signing secrets are
+configured. Otherwise it publishes a debug-signed test APK. The debug key is
+stored in the repository's `NEATRIDE_DEBUG_KEYSTORE_BASE64` Actions secret and
+reused across builds and branches, so test updates retain the same signing
+identity. Fork PR verification uses an ephemeral key and does not publish.
+CI verifies the APK signature before generating metadata. `metadata-apk.json`
+records whether the package uses debug or release signing.
+
+A debug-signed APK can also be opened directly on the tablet after allowing
+installation from the download source. A later release using a different key
+cannot replace it in place; the installer reports Android's signature error
+and does not uninstall the app or discard saved data. No signing key is
+embedded in published packages or source. The standalone package generator
+also identifies unsigned APKs and emits an installer that refuses them.
+See [Android setup](apk/README.md) and [public release gates](RELEASE.md).
+
+## CI and publication
+
+Pushes run one build and publish to production after all required tests pass.
+Manual dispatch defaults to production and can explicitly select staging.
+Same-repository PR events skip the jobs because their push already runs CI;
+fork PRs build and test without publishing.
+
+`VERSION` supplies the base version and must match `backend/pyproject.toml`.
+Tags use the version without the leading `v`; branches append their name,
+commit and UTC build timestamp. Wheel and APK versions come from the same run.
+The backend tests run on Python 3.11, 3.12 and 3.13. CI generates each component's
+metadata and installer alongside its build output before uploading the GitHub
+artifact. APK reports are excluded from the publishing pattern.
+
+The shared `sima-neat/.github` workflows read the Terraform-managed environment
+config and select the case-sensitive `SiMa-ai/demo-palette-ivi` publisher role
+and `demo-ivi` namespace. The config-reader role is selected in workflow source;
+no repository-specific account, publisher role or bucket variables are needed.
+The staging and production grants are deployed; there is no dev target.
+
+Publication writes the root manifest and branch index and verifies artifact
+delivery through CloudFront. Only after publication succeeds does the shared
+latest-tag workflow verify `<commit12>/manifest.json` and write the commit SHA
+plus a newline to `latest.tag`, with `Cache-Control: no-store`. Failed builds
+and publications do not update the marker. GitHub build artifacts remain
+available for 30 days.
+
+The older `tools/package-artifact.py` remains available for source archives from
+a clean committed checkout; it is independent of these sima-cli CI packages.

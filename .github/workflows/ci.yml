@@ -76,7 +76,11 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt ruff
       - name: Lint (ruff)
-        run: ruff check .
+        run: ruff check . ../tools/ci/prepare-vulcan-package.py
+      - name: Check package installers
+        run: |
+          bash -n ../tools/install/install-backend.sh ../tools/install/install-apk.sh
+          shellcheck ../tools/install/install-backend.sh ../tools/install/install-apk.sh
       - name: Unit tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Companion JS test
@@ -120,10 +124,12 @@ jobs:
           python -m venv /tmp/wheel-check
           /tmp/wheel-check/bin/pip install dist/*.whl
           cd /tmp && /tmp/wheel-check/bin/python -c "import importlib.metadata as m, neatride_service; print('neatride', m.version('neatride'))"
+      - name: Prepare DevKit metadata and installer
+        run: python ../tools/ci/prepare-vulcan-package.py backend --directory dist --version "$VERSION" --commit "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
           name: neatride-backend-${{ env.VERSION }}
-          path: backend/dist/*.whl
+          path: backend/dist/*
           if-no-files-found: error
           retention-days: 30
 
@@ -151,7 +157,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.NEATRIDE_KEY_PASSWORD }}
         run: |
           if [[ -z "$KEYSTORE_BASE64" ]]; then
-            echo "::warning::No signing secrets; building an unsigned APK for verification only."
+            echo "Release signing is not configured; building a debug-signed test APK."
             exit 0
           fi
           keystore="$RUNNER_TEMP/neatride.jks"
@@ -162,32 +168,61 @@ jobs:
             echo "NEATRIDE_KEY_ALIAS=$KEY_ALIAS"
             echo "NEATRIDE_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
+      - name: Configure stable debug signing
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.NEATRIDE_DEBUG_KEYSTORE_BASE64 }}
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [[ -n "${NEATRIDE_KEYSTORE:-}" ]]; then
+            exit 0
+          fi
+          if [[ -z "$DEBUG_KEYSTORE_BASE64" ]]; then
+            if [[ "$IS_FORK_PR" == true ]]; then
+              echo "Fork verification uses an ephemeral debug key and never publishes."
+              exit 0
+            fi
+            echo "::error::Configure NEATRIDE_DEBUG_KEYSTORE_BASE64 to preserve the test signing identity."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
       - name: Format check and unit tests
         run: ./gradlew --no-daemon checkKotlinFormat testDebugUnitTest
       - name: Android lint
         # Non-blocking until the existing lint baseline is known; flip once green.
         continue-on-error: true
         run: ./gradlew --no-daemon lintDebug
-      - name: Build release APK
+      - name: Build signed APK
         run: |
+          task=assembleDebug
+          if [[ -n "${NEATRIDE_KEYSTORE:-}" ]]; then
+            task=assembleRelease
+          fi
           # versionCode must increase between installs; the run number does.
-          ./gradlew --no-daemon assembleRelease \
+          ./gradlew --no-daemon "$task" \
             -PneatrideVersionName="$VERSION" \
             -PneatrideVersionCode=$((100 + GITHUB_RUN_NUMBER))
-      - name: Collect APK
+      - name: Collect and verify APK
         run: |
           mkdir -p dist
-          out=app/build/outputs/apk/release
-          if [[ -f "$out/app-release.apk" ]]; then
-            cp "$out/app-release.apk" "dist/NeatRide-$VERSION.apk"
+          if [[ -n "${NEATRIDE_KEYSTORE:-}" ]]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/demo-ivi-$VERSION.apk"
           else
-            cp "$out/app-release-unsigned.apk" "dist/NeatRide-$VERSION-unsigned.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/demo-ivi-$VERSION-debug.apk"
           fi
-          ls -l dist
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          [[ -n "$apksigner" ]] || { echo "Android apksigner is missing" >&2; exit 1; }
+          "$apksigner" verify --verbose dist/*.apk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Prepare APK metadata and installer
+        run: python ../tools/ci/prepare-vulcan-package.py apk --directory dist --version "$VERSION" --commit "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
           name: neatride-apk-${{ env.VERSION }}
-          path: apk/dist/*.apk
+          path: apk/dist/*
           if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@v4
@@ -214,8 +249,8 @@ jobs:
       config_reader_role_arn: ${{ inputs.vulcan_environment == 'staging' && 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' || 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' }}
       artifact_pattern: neatride-*-${{ needs.version.outputs.version }}
       artifact_glob: "**/*"
-      artifact_folder: artifacts
-      min_artifact_count: 2
+      artifact_folder: '.'
+      min_artifact_count: 7
       cleanup_github_artifacts: false
 
   update-latest:
@@ -229,5 +264,5 @@ jobs:
     with:
       environment_name: ${{ inputs.vulcan_environment || 'production' }}
       config_reader_role_arn: ${{ inputs.vulcan_environment == 'staging' && 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' || 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' }}
-      artifact_folder: artifacts
+      artifact_folder: '.'
       validate_manifest: true

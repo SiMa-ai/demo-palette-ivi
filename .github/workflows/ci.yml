@@ -214,3 +214,17 @@ jobs:
       artifact_folder: artifacts
       min_artifact_count: 2
       cleanup_github_artifacts: false
+
+  update-latest:
+    name: Update Vulcan latest tag
+    needs: publish-vulcan
+    if: needs.publish-vulcan.result == 'success'
+    permissions:
+      contents: read
+      id-token: write
+    uses: sima-neat/.github/.github/workflows/vulcan-update-latest-artifacts.yml@main
+    with:
+      environment_name: ${{ inputs.vulcan_environment || 'staging' }}
+      config_reader_role_arn: ${{ inputs.vulcan_environment == 'production' && 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' || 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' }}
+      artifact_folder: artifacts
+      validate_manifest: true

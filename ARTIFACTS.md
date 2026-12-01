@@ -114,3 +114,11 @@ files through CloudFront. GitHub build artifacts remain available for 30 days,
 including when publishing fails. APK reports are excluded from the publish
 pattern. An unsigned APK is a verification build, not an installable release;
 the public release gates in `RELEASE.md` still apply to customer distribution.
+
+After publication succeeds, `update-latest` calls the shared
+`vulcan-update-latest-artifacts.yml` workflow in the same environment. It verifies
+`demo-ivi/<encoded-branch>/<commit12>/artifacts/manifest.json` exists, then writes
+that 12-character commit SHA followed by a newline to
+`demo-ivi/<encoded-branch>/latest.tag` with `Cache-Control: no-store`.
+The marker identifies the commit folder, not the package version. Failed builds,
+pull requests and failed publications do not update it.

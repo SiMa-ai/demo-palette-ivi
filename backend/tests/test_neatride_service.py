@@ -517,7 +517,9 @@ class AppTests(unittest.TestCase):
         self.assertGreaterEqual(metrics["first_response_ms"], 0)
         self.assertGreaterEqual(metrics["total_ms"], metrics["first_response_ms"])
 
-    def test_adapter_cache_avoids_redundant_mutation_and_expires(self):
+    @patch("neatride_service.coordinator.time.monotonic", return_value=10.0)
+    def test_adapter_cache_avoids_redundant_mutation_and_expires(self, _clock):
+        # Cache invalidation must work even near the monotonic clock origin.
         self.chat("hello")
         self.settle()
         self.chat("another question")

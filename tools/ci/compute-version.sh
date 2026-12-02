@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compute the NeatRide build version shared by every CI artifact.
+# Compute the Palette IVI build version shared by every CI artifact.
 #
 # Mirrors sima-neat/core tools/compute_version.sh, plus a build timestamp:
 #   tag build:    the tag, with a leading "v" stripped     (v0.3.1 -> 0.3.1)
@@ -7,7 +7,8 @@
 #                 (0.1.0+feat-neatride-server-startup.04c64d2a1b3c.20261201081649)
 #
 # <base> comes from the repository VERSION file. The branch is lowercased and
-# reduced to [a-z0-9.-]; the timestamp is UTC. The branch form is a valid
+# reduced to [a-z0-9.-], collapsing adjacent separators; the timestamp is UTC.
+# The branch form is a valid
 # PEP 440 local version, so the backend wheel and the APK carry the same string.
 #
 # Optional overrides: VERSION_SHA (commit to name, e.g. a PR head),
@@ -40,7 +41,7 @@ else
   branch="$(
     printf '%s' "${branch}" \
       | tr '[:upper:]' '[:lower:]' \
-      | sed -E 's#[^a-z0-9.-]+#-#g; s#^[-.]+##; s#[-.]+$##'
+      | sed -E 's#[^a-z0-9.-]+#-#g; s#[-.]{2,}#-#g; s#^[-.]+##; s#[-.]+$##'
   )"
   [[ -z "${branch}" || "${branch}" == "head" ]] && branch="detached"
   version="${base}+${branch}.${hash}.${build_time}"

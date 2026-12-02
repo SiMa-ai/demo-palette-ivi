@@ -243,24 +243,25 @@ private fun Header(m: CockpitModel, compact: Boolean) {
         }
     }
     Box(Modifier.fillMaxWidth().heightIn(min = if (compact) 68.dp else 64.dp)) {
-        Row(
+        Box(
             Modifier.fillMaxWidth()
-                .padding(horizontal = if (compact) 20.dp else 32.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.Top,
+                .padding(horizontal = if (compact) 20.dp else 32.dp, vertical = 14.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier =
-                    Modifier.clearAndSetSemantics { contentDescription = "NeatRide by SiMa.ai" },
+                    Modifier.align(Alignment.TopStart).clearAndSetSemantics {
+                        contentDescription = "Palette IVI by SiMa.ai"
+                    },
             ) {
                 NeatRideArtwork(82.dp, 38.dp)
                 NeatRideWordmark()
             }
-            Spacer(Modifier.weight(1f))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 Text(
                     time.format(DateTimeFormatter.ofPattern("HH:mm")),
@@ -286,8 +287,7 @@ private fun Header(m: CockpitModel, compact: Boolean) {
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Column(horizontalAlignment = Alignment.End) {
+            Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End) {
                 Text("Powered by Modalix", style = MaterialTheme.typography.bodyMedium)
                 Text(
                     if (m.demo) "Demo"
@@ -994,7 +994,7 @@ private fun AssistantBar(
                 TempQuick(m, false, utility)
             }
             IconButton(conversation, Modifier.size(48.dp).testTag("conversation-button")) {
-                Icon(Icons.Outlined.Keyboard, "Type to NeatRide")
+                Icon(Icons.Outlined.Keyboard, "Type to Palette IVI")
             }
         }
     }

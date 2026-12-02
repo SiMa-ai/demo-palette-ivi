@@ -1,18 +1,18 @@
-# NeatRide Android app
+# Palette IVI Android app
 
-The native tablet interface for NeatRide: navigation, cabin comfort, vehicle
+The native tablet interface for Palette IVI: navigation, cabin comfort, vehicle
 controls, status and camera views. All vehicle actions are simulated.
 
-![NeatRide Climate screen](../docs/images/climate.png)
+![Palette IVI Climate screen](../docs/images/climate.png)
 
 ## Install and connect
 
-If you have a signed NeatRide APK, enable USB debugging on the tablet, connect it
+If you have a signed Palette IVI APK, enable USB debugging on the tablet, connect it
 to your host and run:
 
 ```sh
 adb devices
-adb install -r /path/to/NeatRide.apk
+adb install -r /path/to/app-release.apk
 ```
 
 Use Android 9+; a landscape tablet is recommended. For multiple connected devices,
@@ -61,7 +61,7 @@ Without signing credentials, the output is `app-release-unsigned.apk`, which mus
 be signed before installation. Keep keys outside source control. Updates must use
 the installed app's signing identity; do not uninstall to work around a mismatch
 unless you intend to discard saved data. The application ID remains
-`ai.sima.codriver` for upgrade compatibility; the displayed app name is NeatRide.
+`ai.sima.codriver` for upgrade compatibility; the displayed app name is Palette IVI.
 
 ## Troubleshooting
 

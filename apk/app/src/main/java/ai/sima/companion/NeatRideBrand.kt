@@ -37,25 +37,28 @@ fun NeatRideWordmark(scale: Float = 1f) {
             androidx.core.content.res.ResourcesCompat.getFont(context, R.font.michroma)
         }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.width((184 * scale).dp).height((29 * scale).dp)) {
+        Canvas(Modifier.width((220 * scale).dp).height((29 * scale).dp)) {
             val paint =
                 android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = wordmarkFont
                     textSize = (28 * scale).dp.toPx()
+                    strokeWidth = (.364f * scale).dp.toPx()
                 }
-            val total = paint.measureText("NeatRide")
+            // Match the original cap height; fit width without adding empty side margins.
+            paint.textScaleX =
+                (size.width - paint.strokeWidth * 2) / paint.measureText("Palette IVI")
+            val total = paint.measureText("Palette IVI")
             val x = (size.width - total) / 2
             val y = (size.height - paint.fontMetrics.ascent - paint.fontMetrics.descent) / 2
             fun word(text: String, left: Float, color: Color) {
                 paint.color = color.toArgb()
                 paint.style = android.graphics.Paint.Style.STROKE
-                paint.strokeWidth = (.364f * scale).dp.toPx()
                 drawContext.canvas.nativeCanvas.drawText(text, left, y, paint)
                 paint.style = android.graphics.Paint.Style.FILL
                 drawContext.canvas.nativeCanvas.drawText(text, left, y, paint)
             }
-            word("Neat", x, Ink)
-            word("Ride", x + paint.measureText("Neat"), Amber)
+            word("Palette", x, Ink)
+            word(" IVI", x + paint.measureText("Palette"), Amber)
         }
         Text(
             "by SiMa.ai",

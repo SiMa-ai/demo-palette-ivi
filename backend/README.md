@@ -1,6 +1,6 @@
-# NeatRide backend
+# Palette IVI backend
 
-Run the model server and NeatRide API on Modalix. The backend handles conversation
+Run the model server and Palette IVI API on Modalix. The backend handles conversation
 context, optional devkit audio and camera input. The tablet connects on port 5001.
 See the [demo overview](../README.md) for screenshots and the end-to-end setup.
 
@@ -58,7 +58,7 @@ Python environment:
 ```sh
 bash scripts/start-speech.sh        # optional Kokoro service
 bash scripts/start-camera.sh        # optional USB camera sender
-bash scripts/start-demo.sh          # model server and NeatRide API
+bash scripts/start-demo.sh          # model server and Palette IVI API
 ```
 
 Use `bash scripts/start-demo.sh --check` to inspect commands without loading models.
@@ -75,7 +75,7 @@ terminal. These foreground scripts do not configure automatic startup on boot.
 
 | Port | Purpose | Access |
 | --- | --- | --- |
-| 5001 | NeatRide client API and diagnostic monitor | Tablet on trusted LAN |
+| 5001 | Palette IVI client API and diagnostic monitor | Tablet on trusted LAN |
 | 9998 | Neat GenAIServer | Loopback |
 | 8089 | Kokoro speech | Loopback |
 | 6000 | Optional NV12 camera stream | Loopback |

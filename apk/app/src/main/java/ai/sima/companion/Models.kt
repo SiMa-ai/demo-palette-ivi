@@ -12,7 +12,7 @@ enum class Page(val label: String) {
 }
 
 enum class Function(val label: String, val wire: String) {
-    ASSISTANT("NeatRide", "assistant"),
+    ASSISTANT("Palette IVI", "assistant"),
     LOOK("Look Around", "vision"),
     PARKING("Parking Assist", "learning"),
 }

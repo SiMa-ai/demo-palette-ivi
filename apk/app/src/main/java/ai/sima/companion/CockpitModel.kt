@@ -589,7 +589,7 @@ constructor(
         if (!connected || !tts || busy || recording || speaking) return
         voiceOverlay = showBubbles
         voicePhase = "Preparing voice"
-        speakingText = "Hello. I’m NeatRide, your companion for the road."
+        speakingText = "Hello. I’m Palette IVI, your in-car companion."
         reply = speakingText
         transcript = ""
         speechJob = viewModelScope.launch {

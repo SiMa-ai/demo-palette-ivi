@@ -151,7 +151,7 @@ fun VoiceOverlay(m: CockpitModel, modifier: Modifier = Modifier, reducedMotion: 
                 if (answer.isNotBlank())
                     Column(Modifier.fillMaxWidth(.95f).padding(4.dp)) {
                         Text(
-                            if (m.speaking) "NeatRide · speaking" else "NeatRide",
+                            if (m.speaking) "Palette IVI · speaking" else "Palette IVI",
                             color = Amber,
                             style = MaterialTheme.typography.labelMedium,
                         )

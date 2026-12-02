@@ -77,7 +77,7 @@ fun MusicPage(m: CockpitModel, compact: Boolean) {
             }
             if (player.error.isNotBlank()) Text(player.error, color = Amber)
             Text(
-                "Music mutes while you speak or NeatRide replies.",
+                "Music mutes while you speak or Palette IVI replies.",
                 Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,

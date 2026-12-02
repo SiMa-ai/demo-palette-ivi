@@ -1,6 +1,6 @@
 # Component artifact contract
 
-The app name is NeatRide. `backend` and `apk` are component identifiers beneath the
+The app name is Palette IVI. `backend` and `apk` are component identifiers beneath the
 project name selected for distribution; no registry namespace is assumed.
 
 ## Backend

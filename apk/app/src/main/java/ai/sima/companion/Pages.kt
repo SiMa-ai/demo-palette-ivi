@@ -846,15 +846,15 @@ private fun SettingsDetails(m: CockpitModel, section: String) {
             "System" -> {
                 Column(
                     Modifier.width(240.dp).height(160.dp).clearAndSetSemantics {
-                        contentDescription = "NeatRide by SiMa.ai"
+                        contentDescription = "Palette IVI by SiMa.ai"
                     },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     NeatRideArtwork(240.dp, 94.dp)
-                    NeatRideWordmark(240f / 184f)
+                    NeatRideWordmark(240f / 220f)
                 }
-                Text("NeatRide · 0.2.0 prototype", style = MaterialTheme.typography.titleLarge)
+                Text("Palette IVI · 0.2.0 prototype", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "Fully native Android · no WebView\nVehicle data and controls are simulated.\nLook Around uses the Modalix camera.\nParking Assist requires a compatible deployed model and adapter.",
                     Modifier.padding(top = 16.dp),
@@ -1019,7 +1019,7 @@ fun Conversation(m: CockpitModel, onClose: () -> Unit) {
         ) {
             Column(Modifier.padding(24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("NeatRide", style = MaterialTheme.typography.headlineMedium)
+                    Text("Palette IVI", style = MaterialTheme.typography.headlineMedium)
                     Text("  by SiMa.ai", color = Muted, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClose) { Icon(Icons.Outlined.Close, "Close conversation") }
@@ -1083,7 +1083,7 @@ fun Conversation(m: CockpitModel, onClose: () -> Unit) {
                         m.question,
                         { m.question = it },
                         Modifier.weight(1f).testTag("question"),
-                        label = { Text("Ask NeatRide") },
+                        label = { Text("Ask Palette IVI") },
                         maxLines = 3,
                         enabled = !m.busy,
                     )

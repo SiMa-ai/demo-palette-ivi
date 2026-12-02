@@ -6,7 +6,6 @@ CI publishes the DevKit backend and Android APK in one versioned Vulcan package,
 under the registered `demo-ivi` namespace. Files are directly in the commit
 folder, with no `artifacts/` subdirectory:
 
-
 ```text
 demo-ivi/<encoded-branch>/<commit12>/
   metadata.json
@@ -33,7 +32,7 @@ Run on a Modalix DevKit with an eLxr SDK-compatible runtime, Python 3.11+ and
 installed `pyneat` bindings:
 
 ```sh
-sima-cli neat install 'demo-ivi@claude/project-thread-bxip99' --env production
+sima-cli neat install 'demo-ivi@main' --env production
 ```
 
 The installer creates a virtual environment with access to the SDK's existing
@@ -65,7 +64,7 @@ Run the APK variant on a Linux or macOS host with Android platform-tools and an
 Android 9+ tablet connected with USB debugging authorized:
 
 ```sh
-sima-cli neat install 'demo-ivi@claude/project-thread-bxip99' --type apk --env production
+sima-cli neat install 'demo-ivi@main' --type apk --env production
 ```
 
 The installer selects the single authorized tablet. For multiple connected

@@ -18,19 +18,89 @@ This is a separate backend, not the GenAI Studio application backend.
 The client uses standard Android and Jetpack Compose, not Android Automotive OS
 (AAOS), and does not integrate with vehicle services or the Vehicle HAL.
 
-**You need:** a 32 GB Modalix with NVMe and compatible SDK 3.0 runtime, an Android
-9+ tablet, an AIMIC-M6 USB speakerphone and an optional USB camera. Connect the
-tablet and devkit to the same trusted network. Map search and routing require
-access to your configured providers.
+**You need:**
 
-## Set up in four steps
+- A 32 GB Modalix DevKit with NVMe, an SDK 3.0-compatible eLxr runtime,
+  installed Neat/pyneat bindings, Python 3.11+ and `sima-cli`.
+- An Android 9+ tablet on the same trusted network as the DevKit.
+- A Linux or macOS host with `sima-cli` and Android platform-tools (`adb`) for
+  installing the APK over USB.
+- For voice: an AIMIC-M6 USB speakerphone and configured speech/wake models.
+  A USB camera is optional. Map search and routing need configured providers.
 
-| Step | What to do |
-| --- | --- |
-| **1 · Get the files** | Obtain matching Palette IVI backend and Android components. For this source draft, clone or download this repository and follow the build links below. Obtain compatible model artifacts separately from the [SiMa Model Browser](https://developer.sima.ai/models/). |
-| **2 · Start Modalix** | Connect the M6 and camera, configure model/device paths, and follow [backend setup](backend/README.md). Check `http://DEVKIT_IP:5001/ready`; voice use also requires ASR and device audio to be ready. |
-| **3 · Connect the tablet** | [Build and install the app](apk/README.md). In **Settings → Connections**, enter `http://DEVKIT_IP:5001`. In **Sound & voice**, choose Bella and enable **Hands-free · Hey SiMa** with devkit audio available. Configure map providers and the starting location. |
-| **4 · Try a follow-up** | Say “Hey SiMa, set the driver temperature to 72 degrees.” After the reply, say “Make it one degree warmer.” Check for 73°F, M6 playback and reopened listening. |
+## Install the demo
+
+The published `main` package contains two components: the Modalix backend and
+Android APK. Install the backend on the DevKit and the APK from your host;
+normal installation does not require cloning or building this repository.
+Both commands below follow the latest successful `main` build in production.
+
+### 1. Install the DevKit backend
+
+Run on the Modalix DevKit:
+
+```sh
+sima-cli neat install 'demo-ivi@main' --env production
+```
+
+The installer creates `$HOME/.local/share/demo-ivi` with a private Python
+virtual environment, launch scripts and an initial `.env`. Updates preserve
+existing configuration and data. Installation does not start services.
+If your SDK bindings use a different Python environment, set `PYNEAT_PYTHON`
+to its Python executable when installing. See [package installation options](ARTIFACTS.md).
+
+### 2. Configure models and start the backend
+
+Model weights are installed separately. Obtain compatible artifacts from the
+[SiMa Model Browser](https://developer.sima.ai/models/) and edit
+`$HOME/.local/share/demo-ivi/.env` with their paths and your device settings.
+Follow [model, speech and camera configuration](backend/README.md#2-configure-models-and-devices)
+for the required files and optional services.
+
+Start the backend on the DevKit:
+
+```sh
+NEATRIDE_PYTHON="$HOME/.local/share/demo-ivi/.venv/bin/python" \
+  bash "$HOME/.local/share/demo-ivi/scripts/start-demo.sh"
+```
+
+Check readiness from another DevKit terminal:
+
+```sh
+curl -fsS http://127.0.0.1:9998/v1/models
+curl -fsS http://127.0.0.1:5001/ready
+```
+
+For voice or camera use, also start the configured speech and camera services
+as described in the [backend guide](backend/README.md#3-start-and-check).
+Voice requires ASR, wake detection and device audio to be ready.
+
+### 3. Install and connect the tablet
+
+Enable USB debugging on the tablet, connect it to your Linux/macOS host, and
+accept the tablet's authorization prompt. Run on the host:
+
+```sh
+adb devices
+sima-cli neat install 'demo-ivi@main' --env production --type apk
+```
+
+For multiple connected devices, set `ANDROID_SERIAL` to the desired tablet's
+serial number. The installer checks Android compatibility and updates the app
+without uninstalling it. The APK is signed; demo builds use a stable debug key
+when release signing is not configured. Android requires the same signing key
+for an in-place update. See [APK installation details](ARTIFACTS.md#android-apk).
+
+Open the app's **Settings → Connections** and enter `http://DEVKIT_IP:5001`,
+replacing `DEVKIT_IP` with the Modalix address. Configure map providers and the
+simulated starting location. For voice, choose Bella in **Sound & voice** and
+enable **Hands-free · Hey SiMa** once DevKit audio is ready.
+
+### 4. Try the demo
+
+Say “Hey SiMa, set the driver temperature to 72 degrees.” After the reply, say
+“Make it one degree warmer.” Check for 73°F, speakerphone playback and reopened
+listening. You can explore the simulated interface before voice is configured.
 
 **Model readiness:** the reference uses Gemma4 E4B mixed INT8/INT4 and Kokoro Bella.
 Exact model/adapter identifiers and compatibility with the target runtime are still
@@ -74,3 +144,10 @@ capture and clause-based speech playback reduce avoidable handoff delays.
 See the [technical notes](docs/technical-notes.md) for timing definitions and the
 reference measurements. Source licensing is pending IT/legal confirmation;
 third-party asset notices are in [the Android component](apk/THIRD_PARTY.md).
+
+
+## Development from source
+
+For local development, follow the [backend source setup](backend/README.md)
+and [Android build instructions](apk/README.md#build-from-source).
+[Component packages](ARTIFACTS.md) documents metadata, installers and publication.

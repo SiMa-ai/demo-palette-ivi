@@ -84,7 +84,7 @@ class Coordinator:
             "error": None,
         }
         self.closed = False
-        self._adapter_checked = 0.0
+        self._adapter_checked = None
 
     def _expire_context(self, session):
         # Caller holds lock. Polling/preview never counts as conversation activity.
@@ -92,7 +92,7 @@ class Coordinator:
             return False
         if time.monotonic() - session.last_activity < self.config.idle_context_seconds:
             return False
-        self._adapter_checked = 0.0
+        self._adapter_checked = None
         session.context_expired = True
         session.history.clear()
         session.frame = session.last_turn = None
@@ -166,6 +166,7 @@ class Coordinator:
                 not force
                 and self.adapter_state["known"]
                 and self.adapter_state["name"] == name
+                and self._adapter_checked is not None
                 and start - self._adapter_checked < self.config.adapter_cache_seconds
             ):
                 return 0.0
@@ -666,7 +667,7 @@ class Coordinator:
                 self._emit(turn, "turn_completed", finish_reason=reason, metrics=dict(turn.metrics))
         except Exception as exc:
             with self.lock:
-                self._adapter_checked = 0.0
+                self._adapter_checked = None
             turn.error = str(exc)
             log.exception("Turn failed: request=%s session=%s", turn.id, session.id)
             self._emit(turn, "turn_failed", error=str(exc), status=getattr(exc, "status", 502))
@@ -692,7 +693,7 @@ class Coordinator:
             if turn.session_id != session.id or (request_id and request_id != turn.id):
                 raise ServiceError("Only the owning session/request may stop this turn", 409)
             turn.cancelled.set()
-            self._adapter_checked = 0.0
+            self._adapter_checked = None
             phase = turn.phase
             turn.pending_stops += 1
         try:

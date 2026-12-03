@@ -27,7 +27,7 @@ constructor(
         private set
 
     private val prefs = app.getSharedPreferences("codriver", 0)
-    val backend = Backend()
+    val backend = Backend(prefs)
     val music = MusicController(app)
     var drive by mutableStateOf(DriveState())
         private set

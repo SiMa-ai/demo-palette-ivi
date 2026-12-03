@@ -73,7 +73,7 @@ class Turn:
 class Coordinator:
     def __init__(self, config, client, camera):
         self.config, self.client, self.camera = config, client, camera
-        self.sessions = Sessions(config.max_sessions)
+        self.sessions = Sessions(config.max_sessions, config.idle_context_seconds)
         self.lock = threading.RLock()
         self.active = None
         self.adapter_state = {

@@ -47,7 +47,34 @@ examples and optional wake dependencies. sima-cli extracts it to
 The installer preserves an existing `.env`, model directories and runtime data.
 It does not start services or microphone/camera capture.
 
-Configure model paths and device names using the installed README and `.env`,
+To download a selected chat deployment during installation, set its registry
+identifiers on the same command:
+
+```sh
+DEMO_IVI_MODEL_ID=MODEL_ID DEMO_IVI_MODEL_VARIANT=DEPLOYED_VARIANT \
+  sima-cli neat install 'demo-ivi@main' --env production
+```
+
+`DEMO_IVI_MODEL_BRANCH` selects the model catalog branch (default `main`). To reuse
+local assets instead, set `DEMO_IVI_MODEL_PATH`, with optional
+`DEMO_IVI_ASR_PATH`, `DEMO_IVI_KOKORO_BUNDLE`, and `DEMO_IVI_WAKE_DIR`.
+Without selectors, installation reuses a valid configured chat model or detects
+one under the runtime's `models/` directory. If none is available, the backend is
+installed and prints the model setup command; it is not ready to serve inference.
+Multiple detected models require an explicit selection.
+
+The setup helper validates deployment files and writes model paths to `.env`
+without changing device settings. The same helper can be run after installation:
+
+```sh
+bash "$HOME/.local/share/demo-ivi/scripts/setup-models.sh" \
+  --model-id MODEL_ID --model-variant DEPLOYED_VARIANT
+```
+
+Select a compatible model/variant from the Model Browser. Model retrieval uses
+`sima-cli` and does not silently select an unvalidated default. A failed download
+or invalid model stops setup before configuration changes. Existing services are
+not stopped or started by setup. Configure device names if needed, and
 then start the backend manually:
 
 ```sh

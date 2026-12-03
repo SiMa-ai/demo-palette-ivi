@@ -51,11 +51,23 @@ to its Python executable when installing. See [package installation options](ART
 
 ### 2. Configure models and start the backend
 
-Model weights are installed separately. Obtain compatible artifacts from the
-[SiMa Model Browser](https://developer.sima.ai/models/) and edit
-`$HOME/.local/share/demo-ivi/.env` with their paths and your device settings.
-Follow [model, speech and camera configuration](backend/README.md#2-configure-models-and-devices)
-for the required files and optional services.
+The installer reuses a configured chat model, or detects a single deployed model
+already under the runtime's `models/` directory. Otherwise, run one setup command
+with the model ID and deployed variant selected in the
+[SiMa Model Browser](https://developer.sima.ai/models/):
+
+```sh
+bash "$HOME/.local/share/demo-ivi/scripts/setup-models.sh" \
+  --model-id MODEL_ID --model-variant DEPLOYED_VARIANT
+```
+
+Setup downloads through `sima-cli`, checks the deployment files, and writes the
+model path to `.env` automatically. To reuse a model elsewhere, replace the two
+registry options with `--model-path /path/to/deployed-model`.
+Model weights are not bundled with the application. Select a model/variant
+validated for this demo's action protocol; no arbitrary model is selected by default.
+See [model, speech and camera setup](backend/README.md#2-configure-models-and-devices)
+for optional voice and camera configuration.
 
 Start the backend on the DevKit:
 

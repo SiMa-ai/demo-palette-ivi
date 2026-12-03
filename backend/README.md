@@ -23,21 +23,52 @@ files only and keep the populated `.env` private.
 
 ## 2. Configure models and devices
 
-Obtain the compatible model and variant from the
-[SiMa Model Browser](https://developer.sima.ai/models/). Use its download instructions
-and **Copy CLI command** for model folders. Models are not bundled with the source.
+Use the model setup command instead of manually downloading files and editing
+model paths in `.env`. From this directory:
 
-Edit `.env`:
+```sh
+bash scripts/setup-models.sh --model-id MODEL_ID --model-variant DEPLOYED_VARIANT
+```
+
+Choose the compatible deployed model/variant from the
+[SiMa Model Browser](https://developer.sima.ai/models/). Setup uses the official
+`sima-cli models download` command and its checksum verification; `sima-cli` must
+be installed and able to access the selected registry. `--model-branch BRANCH`
+selects a catalog branch, and `--model-staging` selects staging. The registry
+selects the current build for that model/variant; setup records its returned run
+ID and manifest checksum in `models/setup-receipt.json` when supplied by the CLI.
+This receipt records the selected build; it does not pin later downloads.
+
+To reuse an already downloaded model:
+
+```sh
+bash scripts/setup-models.sh --model-path /path/to/deployed-model
+```
+
+With no arguments, setup reuses a valid configured model or detects a single
+chat deployment below `models/`. If multiple deployments exist, it asks for an
+explicit path. The helper checks for `devkit/vlm_config.json` and writes absolute,
+shell-quoted paths to `.env`. Device settings and unrelated configuration are
+preserved. Failed downloads or validation leave `.env` unchanged. Existing model
+files are not force-replaced, and setup does not start services.
+
+You can configure existing optional voice assets in the same invocation:
+
+```sh
+bash scripts/setup-models.sh --model-path /path/to/deployed-model \
+  --asr-path /path/to/validated-asr \
+  --kokoro-bundle /path/to/kokoro-sima --wake-dir /path/to/wake
+```
+
+Optional assets are validated before any configuration is written. Voice assets
+are not downloaded automatically. Device-specific ALSA names and the optional
+camera path can still be set in `.env`:
 
 | Setting | Value to supply |
 | --- | --- |
-| `NEATRIDE_MODEL_PATH` | Gemma4 deployment containing `devkit/vlm_config.json` |
-| `NEATRIDE_ADAPTER` | Adapter name included in that deployment, or empty for base model |
-| `WHISPER_MODEL_PATH` | Validated ASR deployment with `whisper_config.json`; empty disables ASR |
-| `NEATRIDE_KOKORO_BUNDLE` | Installed Kokoro-SiMa bundle containing `engine.py` and `serve.py` |
 | `NEATRIDE_DEVICE_AUDIO` / `NEATRIDE_DEVICE_OUTPUT` | Stable ALSA capture/playback names, such as `plughw:CARD=AIMICM6,DEV=0` |
-| `NEATRIDE_DEVICE_WAKE_DIR` | Devkit wake and VAD artifact directory |
 | `NEATRIDE_CAMERA_DEVICE` | Optional stable camera path under `/dev/v4l/by-id/` |
+| `NEATRIDE_ADAPTER` | Adapter name included in the selected deployment, or empty for base model |
 
 The reference Gemma4 artifact uses mixed INT8/INT4 and a matching action/chat
 template. Exact model/adapter compatibility is still under validation. **Whisper

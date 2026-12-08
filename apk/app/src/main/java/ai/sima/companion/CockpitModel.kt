@@ -65,6 +65,7 @@ constructor(
             DriveState(
                 destination = Destination("Starting position", "Saved location", point),
                 route = listOf(point, point),
+                routeMeters = null,
             )
         mapNotice = "Car placed at the saved starting location."
     }
@@ -281,6 +282,7 @@ constructor(
                     drive.copy(
                         destination = destination,
                         route = route.points,
+                        routeMeters = route.meters,
                         distance = 0f,
                         gear = if (start) Gear.D else Gear.P,
                         running = start,
@@ -355,6 +357,7 @@ constructor(
                     drive.copy(
                         destination = destination,
                         route = route.points,
+                        routeMeters = route.meters,
                         distance = 0f,
                         gear = Gear.D,
                         running = true,

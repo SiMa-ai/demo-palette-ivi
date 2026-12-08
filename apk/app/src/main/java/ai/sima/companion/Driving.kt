@@ -70,15 +70,29 @@ data class DriveState(
     val route: List<RoadPoint> =
         DemoRoads.route(RoadPoint(1f, 5f), DemoRoads.destinations.first().point),
     val distance: Float = 0f,
+    val routeMeters: Int? = null,
     val gear: Gear = Gear.P,
     val running: Boolean = false,
     val manualSpeed: Int = 35,
 ) {
+    // RoadPoint distances are projected geometry units, not physical meters.
+    private val metersPerUnit: Float
+        get() {
+            val length = DemoRoads.length(route)
+            return if (routeMeters != null) {
+                if (length > 0f) routeMeters.coerceAtLeast(0) / length else 0f
+            } else 180f // Synthetic demo streets only.
+        }
+
+    val traveledMeters: Float
+        get() = distance.coerceIn(0f, DemoRoads.length(route)) * metersPerUnit
+
     val speed: Int
         get() {
             if (!running || gear == Gear.P || gear == Gear.N) return 0
             if (gear == Gear.R) return 5
             val target = manualSpeed
+            val scale = metersPerUnit
             var along = 0f
             for (i in 1 until route.lastIndex) {
                 along += route[i - 1].distance(route[i])
@@ -93,7 +107,7 @@ data class DriveState(
                 if (
                     norm > 0 &&
                         (ax * bx + ay * by) / norm < .75f &&
-                        (along - distance) * 180 in -12f..45f
+                        (along - distance) * scale in -12f..45f
                 )
                     return min(target, 12)
             }
@@ -101,18 +115,19 @@ data class DriveState(
         }
 
     val remainingMeters: Int
-        get() = ((DemoRoads.length(route) - distance) * 180).roundToInt().coerceAtLeast(0)
+        get() = ((DemoRoads.length(route) - distance) * metersPerUnit).roundToInt().coerceAtLeast(0)
 
     val arrived: Boolean
         get() = distance >= DemoRoads.length(route)
 
     val nextTurnMeters: Int
         get() {
+            val scale = metersPerUnit
             var travelled = 0f
             route.zipWithNext().forEach { (a, b) ->
                 travelled += a.distance(b)
-                if (travelled > distance + .02f)
-                    return ((travelled - distance) * 180).roundToInt().coerceAtLeast(0)
+                if ((travelled - distance) * scale > 3.6f)
+                    return ((travelled - distance) * scale).roundToInt().coerceAtLeast(0)
             }
             return 0
         }
@@ -122,7 +137,8 @@ data class DriveState(
 
     fun tick(seconds: Float): DriveState {
         if (speed == 0) return this
-        val delta = speed * .44704f * seconds / 180f * if (gear == Gear.R) -1 else 1
+        if (metersPerUnit <= 0f) return copy(distance = DemoRoads.length(route), running = false)
+        val delta = speed * .44704f * seconds / metersPerUnit * if (gear == Gear.R) -1 else 1
         val next = (distance + delta).coerceIn(0f, DemoRoads.length(route))
         return copy(
             distance = next,
@@ -137,6 +153,7 @@ data class DriveState(
         return copy(
             destination = next,
             route = DemoRoads.route(origin, next.point),
+            routeMeters = null,
             distance = 0f,
             running = false,
         )

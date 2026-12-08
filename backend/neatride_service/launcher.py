@@ -13,8 +13,6 @@ import time
 from urllib.request import urlopen
 from urllib.error import URLError
 
-ROOT = Path(__file__).resolve().parents[1]
-
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
@@ -45,7 +43,7 @@ def parser():
     p.add_argument("--app-python", default=os.getenv("NEATRIDE_PYTHON", sys.executable))
     p.add_argument("--neat-python", default=os.getenv("PYNEAT_PYTHON", sys.executable))
     p.add_argument("--startup-timeout", type=float, default=180)
-    p.add_argument("--log-dir", type=Path, default=ROOT / ".runtime")
+    p.add_argument("--log-dir", type=Path, default=Path.cwd() / ".runtime")
     p.add_argument(
         "--check", action="store_true", help="Print resolved commands without starting anything"
     )
@@ -53,6 +51,7 @@ def parser():
 
 
 def main():
+    runtime_dir = Path.cwd()
     p = parser()
     args = p.parse_args()
     if not args.frontend_only and not args.model_path:
@@ -146,7 +145,7 @@ def main():
         handles.append(handle)
         process = subprocess.Popen(
             command,
-            cwd=ROOT,
+            cwd=runtime_dir,
             env=env,
             stdout=handle,
             stderr=subprocess.STDOUT,

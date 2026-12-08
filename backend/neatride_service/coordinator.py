@@ -205,7 +205,7 @@ class Coordinator:
         # Caller holds the coordinator lock and has already confirmed the adapter.
         if session.mode != mode:
             if session.mode in ("vision", "learning"):
-                session.frame = None
+                self.retire_frame(session)
                 session.history = self._without_images(session.history)
                 session.context_expired = True
             session.previous_mode, session.mode = session.mode, mode
@@ -220,12 +220,24 @@ class Coordinator:
                 ] or [{"type": "text", "text": "[Previous capture cleared.]"}]
         return result
 
-    def pin_frame(self, session, frame):
-        # Caller holds lock and has checked that no other turn can replace it.
+    def retire_frame(self, session):
+        # Caller holds lock. Scene provenance is internal and never sent to the model.
         old = session.frame
-        if old and old.id != frame.id:
+        if old is not None:
+            session.history = [
+                message for message in session.history if message.get("_scene_id") != old.id
+            ]
             url = "data:image/jpeg;base64," + base64.b64encode(old.jpeg).decode()
             session.history = remove_image(session.history, url)
+            session.last_turn = None
+            # Do not let a client-supplied history resurrect a retired scene.
+            session.context_expired = True
+        session.frame = None
+
+    def pin_frame(self, session, frame):
+        # Caller holds lock and has checked that no other turn can replace it.
+        if session.frame is not None and session.frame.id != frame.id:
+            self.retire_frame(session)
         session.frame = frame
         session.last_activity = time.monotonic()
 
@@ -432,7 +444,11 @@ class Coordinator:
             # conversation in that case; a supplied conversation remains authoritative.
             with self.lock:
                 history = copy.deepcopy(session.history)
-            prior = history if turn.context_reset else (client_prior if client_prior else history)
+            prior = (
+                history
+                if (turn.context_reset or session.context_expired)
+                else (client_prior if client_prior else history)
+            )
             if mode == "assistant":
                 prior = without_malformed_assistant_turns(prior)
             if mode == "vision":
@@ -540,6 +556,9 @@ class Coordinator:
             if mode == "assistant":
                 outgoing = self._without_images(outgoing)
             outgoing = deduplicate_images(outgoing)
+            outgoing = [
+                {k: v for k, v in message.items() if k != "_scene_id"} for message in outgoing
+            ]
             feedback = body.get("command_feedback")
             if feedback is not None:
                 if (
@@ -645,9 +664,10 @@ class Coordinator:
                     elif json_prefill:
                         generated = [turn.output]
                 with self.lock:
+                    scene = {"_scene_id": frame.id} if frame is not None else {}
                     next_history = prior + [
-                        user,
-                        {"role": "assistant", "content": "".join(generated)},
+                        dict(user, **scene),
+                        {"role": "assistant", "content": "".join(generated), **scene},
                     ]
                     if mode == "assistant":
                         next_history = without_malformed_assistant_turns(next_history)

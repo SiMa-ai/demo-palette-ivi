@@ -82,6 +82,75 @@ class AppTests(unittest.TestCase):
         if active:
             self.assertTrue(active.done.wait(2))
 
+    def test_scene_followups_and_retakes_preserve_unrelated_history(self):
+        import base64
+
+        self.client.post("/api/mode", json={"mode": "vision"})
+        item = self.service.sessions.get()
+        unrelated = [
+            {"role": "user", "content": "Keep navigating to San Jose; cabin is 72 degrees."},
+            {"role": "assistant", "content": "Your trip and cabin settings are unchanged."},
+        ]
+        item.history = list(unrelated)
+        old_questions = []
+        for scene in ("A", "B", "C"):
+            frame = Frame(scene, time.time(), time.monotonic(), scene.encode())
+            self.camera.snapshot.return_value = frame
+            # Selecting a frame is the same path used by capture/upload.
+            with self.service.lock:
+                self.service.pin_frame(item, frame)
+            for turn in range(3):
+                question = f"Describe detail {turn} of scene {scene}"
+                self.assertEqual(self.chat(question, frame_id=scene).status_code, 200)
+                self.settle()
+                outgoing = self.neat.sent[-1][0]
+                images = [
+                    part["image_url"]["url"]
+                    for message in outgoing
+                    if isinstance(message.get("content"), list)
+                    for part in message["content"]
+                    if part.get("type") == "image_url"
+                ]
+                self.assertEqual(
+                    images, ["data:image/jpeg;base64," + base64.b64encode(scene.encode()).decode()]
+                )
+                text = json.dumps(outgoing)
+                self.assertNotIn("_scene_id", text)
+                self.assertIn("Keep navigating to San Jose", text)
+                for previous in range(turn):
+                    self.assertIn(f"Describe detail {previous} of scene {scene}", text)
+                for old in old_questions:
+                    self.assertNotIn(old, text)
+            old_questions += [f"Describe detail {n} of scene {scene}" for n in range(3)]
+            stale = list(item.history)
+            self.assertEqual(self.client.delete("/api/camera/frame").status_code, 200)
+            self.assertIsNone(item.frame)
+            self.assertEqual(item.history, unrelated)
+            # Stale tablet history must not bring the old picture/text back.
+            if scene == "A":
+                self.camera.snapshot.return_value = Frame("B", time.time(), time.monotonic(), b"B")
+                stale = [{k: v for k, v in m.items() if k != "_scene_id"} for m in stale]
+                response = self.client.post(
+                    "/v1/chat/completions",
+                    json={
+                        "stream": False,
+                        "messages": stale + [{"role": "user", "content": "Describe the new scene"}],
+                    },
+                )
+                self.settle()
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn("Describe detail 0 of scene A", json.dumps(self.neat.sent[-1][0]))
+                self.client.delete("/api/camera/frame")
+
+    def test_direct_frame_replacement_retires_scene_turns(self):
+        self.client.post("/api/mode", json={"mode": "vision"})
+        self.chat("Describe scene A")
+        self.settle()
+        item = self.service.sessions.get()
+        with self.service.lock:
+            self.service.pin_frame(item, Frame("B", time.time(), time.monotonic(), b"B"))
+        self.assertEqual(item.history, [])
+
     def test_health_and_access_restrictions_reach_assistant(self):
         state = {
             "version": 1,
@@ -557,7 +626,7 @@ class AppTests(unittest.TestCase):
         self.settle()
         self.assertEqual(self.camera.snapshot.call_count, 2)
 
-    def test_recapture_retires_previous_camera_image_but_keeps_text(self):
+    def test_recapture_retires_previous_scene_image_and_text(self):
         self.chat("What can you see?")
         self.settle()
         self.camera.snapshot.return_value = Frame(
@@ -577,8 +646,9 @@ class AppTests(unittest.TestCase):
         ]
         self.assertEqual(len(images), 1)
         self.assertTrue(images[0]["image_url"]["url"].endswith("bmV3IHNjZW5l"))
-        self.assertEqual(sent[1]["content"][0]["text"], "What can you see?")
-        self.assertIn("END * café", sent[2]["content"])
+        self.assertNotIn("What can you see?", json.dumps(sent))
+        self.assertNotIn("END * café", json.dumps(sent, ensure_ascii=False))
+        self.assertEqual(sent[-1]["content"][0]["text"], "Describe the scene")
 
     def test_capture_with_homework_question_keeps_math_adapter(self):
         self.client.post("/api/mode", json={"mode": "learning"})

@@ -350,7 +350,7 @@ def create_app(config=None, client=None, camera=None, speech=None):
         with service.lock:
             if service.active and service.active.session_id == item.id:
                 raise ServiceError("Wait for this turn before clearing its selected frame", 409)
-            item.frame = None
+            service.retire_frame(item)
         return jsonify(status="cleared")
 
     @app.get("/api/camera/frame")

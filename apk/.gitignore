@@ -1,0 +1,12 @@
+.tools/
+.gradle/
+local.properties
+**/build/
+*.jks
+.DS_Store
+*.keystore
+*.apk
+*.aab
+*.log
+dist/
+verification/

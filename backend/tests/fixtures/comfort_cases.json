@@ -1,0 +1,456 @@
+{
+  "core": [
+    {
+      "q": "I'm cold.",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I’m cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I am cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm feeling cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm chilly",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "It's freezing in here",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Warm me up",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm hot.",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm hot",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I am too warm",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Cool me down",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm feeling hot",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "The passenger is cold",
+      "target": "passenger",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "My passenger is too hot",
+      "target": "passenger",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm cold",
+      "target": "cabin",
+      "delta": 1,
+      "sync": true,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm hot",
+      "target": "cabin",
+      "delta": -1,
+      "sync": true,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm not cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": true,
+      "absolute": null
+    },
+    {
+      "q": "I'm not too hot",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": true,
+      "absolute": null
+    },
+    {
+      "q": "What happens if I say I'm cold?",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": true,
+      "absolute": null
+    },
+    {
+      "q": "It is cold outside",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": true,
+      "absolute": null
+    },
+    {
+      "q": "I'm cold, set my temperature to 75",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": 75
+    },
+    {
+      "q": "I'm hot, lower my temperature by two degrees",
+      "target": "driver",
+      "delta": -2,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": "follow",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "One more degree",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": "follow",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Actually make it two degrees cooler",
+      "target": "driver",
+      "delta": -2,
+      "sync": false,
+      "group": "follow",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "The passenger is cold",
+      "target": "passenger",
+      "delta": 1,
+      "sync": false,
+      "group": "passenger",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Make it another degree warmer",
+      "target": "passenger",
+      "delta": 1,
+      "sync": false,
+      "group": "passenger",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm cold",
+      "target": "cabin",
+      "delta": 1,
+      "sync": true,
+      "group": "sync",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "One more degree",
+      "target": "cabin",
+      "delta": 1,
+      "sync": true,
+      "group": "sync",
+      "reply": false,
+      "absolute": null
+    }
+  ],
+  "holdout": [
+    {
+      "q": "Hey SiMa, I'm cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I feel cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm getting chilly",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Could you warm me up a little?",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm freezing",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Hey SiMa, I'm hot",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I'm getting too warm",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Can you cool me down a bit?",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "I feel hot",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "It's too hot for me",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "The person in the passenger seat is hot",
+      "target": "passenger",
+      "delta": -1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Make my side three degrees warmer",
+      "target": "driver",
+      "delta": 3,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Set the passenger temperature to 74",
+      "target": "passenger",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": false,
+      "absolute": 74
+    },
+    {
+      "q": "I am not feeling cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": true,
+      "absolute": null
+    },
+    {
+      "q": "Do not change the temperature",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": null,
+      "reply": true,
+      "absolute": null
+    },
+    {
+      "q": "I'm cold",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": "held-follow",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "A bit more please",
+      "target": "driver",
+      "delta": 1,
+      "sync": false,
+      "group": "held-follow",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "No, make it cooler",
+      "target": "driver",
+      "delta": -1,
+      "sync": false,
+      "group": "held-follow",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "My passenger feels hot",
+      "target": "passenger",
+      "delta": -1,
+      "sync": false,
+      "group": "held-passenger",
+      "reply": false,
+      "absolute": null
+    },
+    {
+      "q": "Another two degrees cooler",
+      "target": "passenger",
+      "delta": -2,
+      "sync": false,
+      "group": "held-passenger",
+      "reply": false,
+      "absolute": null
+    }
+  ]
+}

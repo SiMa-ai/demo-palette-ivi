@@ -1,0 +1,6 @@
+{
+  "generator": "image_gen",
+  "transparent_background": true,
+  "prompt": "Regenerate this exact car cabin cutaway as an isolated production UI asset. Match this reference's WIDE LANDSCAPE composition and foreshortened overhead viewpoint exactly: width-to-height about 1.56:1, large dashboard spanning top, two cognac front seats side by side filling center, rear seat bench spans lower edge. It must NOT become a long vertical overhead car. Copy the viewpoint, proportions, materials and arrangement closely. Remove blue airflow ribbons and orange heat glyphs (these will be native dynamic overlays), and remove the thin gold curved line at right. NO text or UI. Transparent background outside the cabin body with soft natural edges; entire cabin intact with 3% transparent margin. Produce a landscape image at least 1600 pixels wide and 1024 pixels high. Preserve realistic detail and soft warm lighting. Do not add top-down full car exterior.",
+  "source": "exec-60cb8f65-eb85-406d-97b4-84800b6e727a.png"
+}

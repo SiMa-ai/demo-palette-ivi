@@ -1,0 +1,2 @@
+# Optional CPU-only M6 barge-in; install only on the device-audio server.
+sherpa-onnx==2.0.1

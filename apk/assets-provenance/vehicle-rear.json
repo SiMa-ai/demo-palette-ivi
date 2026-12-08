@@ -1,0 +1,11 @@
+{
+  "asset": "app/src/main/res/drawable-nodpi/vehicle_rear.png",
+  "generator": "built-in image_gen",
+  "prompt_file": "assets-provenance/vehicle-rear-prompt.txt",
+  "transparent_requested": true,
+  "alpha_range_observed": [
+    0,
+    254
+  ],
+  "usage": "rear chase-view simulated car in Drive"
+}

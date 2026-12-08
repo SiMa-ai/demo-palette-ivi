@@ -1,0 +1,268 @@
+name: NeatRide CI
+
+# Builds the backend wheel and the Android APK from one commit, stamps both with
+# the same version string (tools/ci/compute-version.sh), runs the tests, and
+# stores the outputs as GitHub Actions artifacts named neatride-<component>-<version>.
+#
+# Successful push and manual builds publish through the shared Vulcan workflow
+# using the Terraform-managed repository role and artifact namespace.
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      vulcan_environment:
+        description: Vulcan publishing environment
+        type: choice
+        options: [production, staging]
+        default: production
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  version:
+    name: Resolve version
+    # Internal branches are tested by push; fork contributions need the PR event.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      kind: ${{ steps.version.outputs.kind }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            VERSION
+            tools/ci
+      - id: version
+        env:
+          # Name the PR head commit, not the synthetic merge commit.
+          VERSION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: tools/ci/compute-version.sh
+      - name: Summary
+        run: echo "### NeatRide version \`${{ steps.version.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  backend-test:
+    name: Backend tests (Python ${{ matrix.python }})
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt ruff
+      - name: Lint (ruff)
+        run: ruff check . ../tools/ci/prepare-vulcan-package.py
+      - name: Check package installers
+        run: |
+          bash -n ../tools/install/install-backend.sh ../tools/install/install-apk.sh
+          shellcheck ../tools/install/install-backend.sh ../tools/install/install-apk.sh
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Companion JS test
+        run: node tests/test_companion.js
+
+  backend-wheel:
+    name: Backend wheel
+    needs: [version, backend-test]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Stamp version
+        run: |
+          python -m pip install build packaging
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          from packaging.version import Version
+          version = os.environ["VERSION"]
+          Version(version)  # fail early if a tag is not PEP 440
+          base = Path("../VERSION").read_text().strip()
+          path = Path("pyproject.toml")
+          text = path.read_text()
+          current = re.search(r'^version = "([^"]+)"', text, re.M).group(1)
+          if current != base:
+              raise SystemExit(f"backend/pyproject.toml version {current} != VERSION {base}")
+          path.write_text(re.sub(r'^version = ".*"', f'version = "{version}"', text, count=1, flags=re.M))
+          PY
+      - name: Build wheel
+        run: python -m build --wheel --outdir dist .
+      - name: Smoke-test install
+        run: |
+          python -m venv /tmp/wheel-check
+          /tmp/wheel-check/bin/pip install dist/*.whl
+          cd /tmp && /tmp/wheel-check/bin/python -c "import importlib.metadata as m, neatride_service; print('neatride', m.version('neatride'))"
+      - name: Prepare DevKit metadata and installer
+        run: python ../tools/ci/prepare-vulcan-package.py backend --directory dist --version "$VERSION" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neatride-backend-${{ env.VERSION }}
+          path: backend/dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  apk:
+    name: Android APK
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEATRIDE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NEATRIDE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEATRIDE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NEATRIDE_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "Release signing is not configured; building a debug-signed test APK."
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/neatride.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          {
+            echo "NEATRIDE_KEYSTORE=$keystore"
+            echo "NEATRIDE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "NEATRIDE_KEY_ALIAS=$KEY_ALIAS"
+            echo "NEATRIDE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Configure stable debug signing
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.NEATRIDE_DEBUG_KEYSTORE_BASE64 }}
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [[ -n "${NEATRIDE_KEYSTORE:-}" ]]; then
+            exit 0
+          fi
+          if [[ -z "$DEBUG_KEYSTORE_BASE64" ]]; then
+            if [[ "$IS_FORK_PR" == true ]]; then
+              echo "Fork verification uses an ephemeral debug key and never publishes."
+              exit 0
+            fi
+            echo "::error::Configure NEATRIDE_DEBUG_KEYSTORE_BASE64 to preserve the test signing identity."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+      - name: Format check and unit tests
+        run: ./gradlew --no-daemon checkKotlinFormat testDebugUnitTest
+      - name: Android lint
+        # Non-blocking until the existing lint baseline is known; flip once green.
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintDebug
+      - name: Build signed APK
+        run: |
+          task=assembleDebug
+          if [[ -n "${NEATRIDE_KEYSTORE:-}" ]]; then
+            task=assembleRelease
+          fi
+          # versionCode must increase between installs; the run number does.
+          ./gradlew --no-daemon "$task" \
+            -PneatrideVersionName="$VERSION" \
+            -PneatrideVersionCode=$((100 + GITHUB_RUN_NUMBER))
+      - name: Collect and verify APK
+        run: |
+          mkdir -p dist
+          if [[ -n "${NEATRIDE_KEYSTORE:-}" ]]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/demo-ivi-$VERSION.apk"
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/demo-ivi-$VERSION-debug.apk"
+          fi
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          [[ -n "$apksigner" ]] || { echo "Android apksigner is missing" >&2; exit 1; }
+          "$apksigner" verify --verbose dist/*.apk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Prepare APK metadata and installer
+        run: python ../tools/ci/prepare-vulcan-package.py apk --directory dist --version "$VERSION" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neatride-apk-${{ env.VERSION }}
+          path: apk/dist/*
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neatride-apk-reports-${{ github.run_id }}
+          path: |
+            apk/app/build/reports/
+            apk/app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish-vulcan:
+    name: Publish Vulcan artifacts
+    needs: [version, backend-wheel, apk]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
+    with:
+      environment_name: ${{ inputs.vulcan_environment || 'production' }}
+      config_reader_role_arn: ${{ inputs.vulcan_environment == 'staging' && 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' || 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' }}
+      artifact_pattern: neatride-*-${{ needs.version.outputs.version }}
+      artifact_glob: "**/*"
+      artifact_folder: '.'
+      min_artifact_count: 7
+      cleanup_github_artifacts: false
+
+  update-latest:
+    name: Update Vulcan latest tag
+    needs: publish-vulcan
+    if: needs.publish-vulcan.result == 'success'
+    permissions:
+      contents: read
+      id-token: write
+    uses: sima-neat/.github/.github/workflows/vulcan-update-latest-artifacts.yml@main
+    with:
+      environment_name: ${{ inputs.vulcan_environment || 'production' }}
+      config_reader_role_arn: ${{ inputs.vulcan_environment == 'staging' && 'arn:aws:iam::987569578021:role/NeatStagingVulcanConfigReaderRole' || 'arn:aws:iam::069171140053:role/NeatProductionVulcanConfigReaderRole' }}
+      artifact_folder: '.'
+      validate_manifest: true

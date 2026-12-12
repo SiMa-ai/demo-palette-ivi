@@ -45,7 +45,7 @@ access for its own `.venv`; normally leave that runtime override unset.
 
 Download the [compiled E4B model and adapter](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4)
 using the pinned command in the [demo guide](https://github.com/SiMa-ai/demo-palette-ivi#2-configure-models-and-start-the-backend).
-For the 16 GB POC, choose the [compiled E2B model and its adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4)
+For the 16 GB configuration, choose the [compiled E2B model and its adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4)
 instead. Both include `parking_assist`; the [E4B source LoRA](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-LoRA)
 is only needed for recompilation. Keep `devkit/`, `elf_files/` and `npy_files/` together.
 
@@ -56,8 +56,9 @@ bash scripts/setup-models.sh \
   --model-path /media/nvme/llima/models/gemma4-e4b-parking-assist
 ```
 
-Use the E2B directory for the 16 GB POC. Setup validates the required configuration
-files and writes absolute paths to `.env`, preserving device and unrelated settings.
+Use the E2B directory for the 16 GB configuration. Setup validates the required
+configuration files and writes absolute paths to `.env`, preserving device and
+unrelated settings.
 Without arguments it reuses a valid configured model or detects a single deployment
 under `models/`; multiple candidates require `--model-path`. Failed downloads or
 validation leave `.env` unchanged. Setup does not start or stop services.
@@ -86,7 +87,7 @@ settings remain explicit:
 | --- | --- |
 | `NEATRIDE_MODEL_PATH` | `/media/nvme/llima/models/gemma4-e4b-parking-assist`, or the downloaded E2B directory |
 | `NEATRIDE_ADAPTER` | `parking_assist` for this deployment |
-| `WHISPER_MODEL_PATH` | Compiled ASR deployment; Whisper small 0.6.1 is the E2B POC option below |
+| `WHISPER_MODEL_PATH` | Compiled ASR deployment; Whisper small 0.6.1 is the E2B option below |
 | `NEATRIDE_KOKORO_BUNDLE` | `/media/nvme/llima/models/kokoro-sima` |
 | `NEATRIDE_KOKORO_URL` | `http://127.0.0.1:8089` |
 | `NEATRIDE_DEVICE_AUDIO` / `NEATRIDE_DEVICE_OUTPUT` | `plughw:CARD=AIMICM6,DEV=0` after voice setup |
@@ -98,8 +99,8 @@ Configuration is sourced as shell code: use trusted files and keep `.env` privat
 
 ### Voice setup
 
-Whisper small is the lower-footprint ASR option for the **16 GB E2B proof of
-concept**. It remains compatible with the backend; its recognition quality was
+Whisper small is the lower-footprint ASR option for the **16 GB E2B configuration**.
+It remains compatible with the backend; its recognition quality was
 less reliable in demo testing. E4B does not change those transcription limitations.
 Use the compiled Neat 0.6.1 artifact below, not a raw Whisper checkpoint.
 

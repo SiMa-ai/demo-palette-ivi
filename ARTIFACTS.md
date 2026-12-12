@@ -38,7 +38,7 @@ bash "$HOME/.local/share/demo-ivi/scripts/setup-models.sh" \
   --model-path /media/nvme/llima/models/gemma4-e4b-parking-assist
 ```
 
-Use the E2B path for the 16 GB POC. The helper also accepts existing `--asr-path`,
+Use the E2B path for the 16 GB configuration. The helper also accepts existing `--asr-path`,
 `--kokoro-bundle` and `--wake-dir` assets, validates them and updates `.env`
 without changing unrelated settings. See [model and voice setup](backend/README.md#2-configure-models-and-devices).
 

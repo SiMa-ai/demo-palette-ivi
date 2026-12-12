@@ -22,7 +22,7 @@ The client uses standard Android and Jetpack Compose, not Android Automotive OS
 
 - A **32 GB Modalix DevKit** with mounted, writable NVMe storage, **Platform 3.0.0**
   and **Neat/LLiMa/PyNeat 0.6.1** for the published E4B deployment.
-  Python 3.11+ and authenticated [SiMa CLI](https://developer.sima.ai/software/getting-started/neat-library/install-or-update) are required. See the E2B proof of concept below for the 16 GB DevKit.
+  Python 3.11+ and authenticated [SiMa CLI](https://developer.sima.ai/software/getting-started/neat-library/install-or-update) are required. See the E2B configuration below for the 16 GB DevKit.
 - An Android 9+ tablet on the same trusted network as the DevKit.
 - A Linux or macOS host with `sima-cli` and Android platform-tools (`adb`) for
   installing the APK over USB.
@@ -34,14 +34,14 @@ The client uses standard Android and Jetpack Compose, not Android Automotive OS
 | DevKit target | Model | Demo experience | Download |
 | --- | --- | --- | --- |
 | 32 GB | Gemma4 E4B · mixed INT8/INT4 | Recommended for response quality and more consistent command interpretation. Includes `parking_assist`. | [Compiled model + adapter](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4) |
-| 16 GB | Gemma4 E2B + Whisper small · POC | Lower-performance proof of concept for the publicly available 16 GB DevKit. Response quality and command interpretation are less consistent than E4B. | [Compiled model + E2B adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4) |
+| 16 GB | Gemma4 E2B + Whisper small | Smaller-model option for the 16 GB DevKit. Response quality and command interpretation are less consistent than E4B. | [Compiled model + E2B adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4) |
 
 Both compiled downloads include their matching adapters; no compilation or
 separate adapter download is needed. The [E4B source LoRA](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-LoRA)
 is available for recompilation. The E4B and E2B adapters are not interchangeable.
 
 **Voice:** [Whisper small for Neat 0.6.1](https://huggingface.co/simaai/whisper-small-a16w8/tree/v0.6.1)
-is the lower-footprint speech option for the E2B POC. [Kokoro](https://huggingface.co/florianvoss/kokoro-sima)
+is the lower-footprint speech option for the E2B configuration. [Kokoro](https://huggingface.co/florianvoss/kokoro-sima)
 provides Bella's voice. Follow [voice setup](backend/README.md#voice-setup) for pinned
 downloads, Hey SiMa detection and USB audio configuration.
 
@@ -99,14 +99,14 @@ The helper checks the deployment configuration and writes its absolute path to
 `.env`. Setup does not load the model or start services.
 
 <details>
-<summary>16 GB proof of concept: use E2B instead</summary>
+<summary>16 GB configuration: use E2B instead</summary>
 
 Use the backend environment above to download E2B (about 6.83 GB); the E4B download
 is not needed for this configuration:
 
 ```sh
 hf download simaai/Gemma-4-E2B-it-parking-assist-a16w8-4 \
-  --revision 9df435b33c21878c56d0a70af90080ddf1d71a7a \
+  --revision 9a3c5f9867901b242b24202a99afb8a3b5a59cca \
   --local-dir /media/nvme/llima/models/gemma4-e2b-parking-assist
 ```
 
@@ -118,7 +118,7 @@ bash scripts/setup-models.sh \
 ```
 
 Complete the [Whisper small, Kokoro and Hey SiMa setup](backend/README.md#voice-setup)
-before starting with ASR enabled. This is the lower-performance POC configuration.
+before starting with ASR enabled.
 
 </details>
 

@@ -9,7 +9,7 @@ tracks what is needed for a reproducible customer voice-and-vision demo.
 - [Stable E4B mixed INT8/INT4 model and parking adapter](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4),
   plus the [E4B source LoRA](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-LoRA).
 - [E2B model and its matching adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4)
-  for the 16 GB configuration.
+  for the 16 GB lower-bandwidth option.
 - Pinned E4B, E2B, Whisper small 0.6.1 and Kokoro downloads, SDK baseline and configuration examples.
 - Public wake/VAD download instructions and the matching Hey SiMa keyword file.
 - Camera, map, voice-readiness and live acceptance checks in the component guides.

@@ -45,7 +45,7 @@ access for its own `.venv`; normally leave that runtime override unset.
 
 Download the [compiled E4B model and adapter](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4)
 using the pinned command in the [demo guide](https://github.com/SiMa-ai/demo-palette-ivi#2-configure-models-and-start-the-backend).
-For the 16 GB configuration, choose the [compiled E2B model and its adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4)
+For the 16 GB lower-bandwidth option, choose the [compiled E2B model and its adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4)
 instead. Both include `parking_assist`; the [E4B source LoRA](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-LoRA)
 is only needed for recompilation. Keep `devkit/`, `elf_files/` and `npy_files/` together.
 

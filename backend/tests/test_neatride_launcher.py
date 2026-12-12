@@ -1,4 +1,7 @@
 import json
+import os
+from contextlib import chdir
+from unittest.mock import Mock, patch
 from pathlib import Path
 import signal
 import socket
@@ -20,6 +23,55 @@ def free_port():
 
 
 class LauncherTests(unittest.TestCase):
+    def test_installed_launcher_preserves_runtime_paths_for_both_children(self):
+        from neatride_service import launcher
+
+        with tempfile.TemporaryDirectory() as directory, chdir(directory):
+            runtime = Path.cwd()
+            for name in ("models/gemma4-e4b-mixed", "models/whisper", "wake"):
+                (runtime / name).mkdir(parents=True)
+            (runtime / "voice.onnx").touch()
+            child = Mock()
+            child.poll.return_value = None
+            response = Mock()
+            response.read.return_value = b'{"data":[{"id":"neatride"},{"id":"whisper"}]}'
+            http = Mock()
+            http.__enter__ = Mock(return_value=response)
+            http.__exit__ = Mock(return_value=False)
+            args = [
+                "launcher",
+                "--model-path",
+                "models/gemma4-e4b-mixed",
+                "--enable-asr",
+                "--asr-path",
+                "models/whisper",
+            ]
+            with (
+                patch.object(sys, "argv", args),
+                patch.dict(
+                    os.environ,
+                    {"NEATRIDE_DEVICE_WAKE_DIR": "wake", "NEATRIDE_PIPER_MODEL": "voice.onnx"},
+                ),
+                patch.object(launcher.subprocess, "Popen", return_value=child) as popen,
+                patch.object(launcher, "urlopen", return_value=http),
+                patch.object(launcher.socket, "socket"),
+                patch.object(launcher.signal, "signal"),
+                patch.object(launcher.os, "killpg"),
+                patch.object(launcher.time, "sleep", side_effect=RuntimeError("test stop")),
+            ):
+                self.assertEqual(launcher.main(), 1)
+            self.assertEqual(popen.call_count, 2)
+            for call in popen.call_args_list:
+                self.assertEqual(call.kwargs["cwd"], runtime)
+                env = call.kwargs["env"]
+                self.assertTrue((call.kwargs["cwd"] / env["NEATRIDE_DEVICE_WAKE_DIR"]).is_dir())
+                self.assertTrue((call.kwargs["cwd"] / env["NEATRIDE_PIPER_MODEL"]).is_file())
+            command = popen.call_args_list[0].args[0]
+            for option in ("--model-path", "--asr-path"):
+                self.assertTrue((runtime / command[command.index(option) + 1]).is_dir())
+            self.assertTrue((runtime / ".runtime/neat.log").is_file())
+            self.assertTrue((runtime / ".runtime/app.log").is_file())
+
     def test_real_http_start_chat_and_owned_process_shutdown(self):
         neat_port, app_port = free_port(), free_port()
         while app_port == neat_port:

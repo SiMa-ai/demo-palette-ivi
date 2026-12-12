@@ -445,7 +445,7 @@ private fun NavigationMap(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val meters = (d.distance * 180).toInt()
+                    val meters = d.traveledMeters.toInt()
                     val next = m.roadRoute?.steps?.firstOrNull { it.atMeters > meters + 5 }
                     Text(
                         if (m.roadRoute != null && d.arrived) "You have arrived"

@@ -163,7 +163,9 @@ def create_app(config=None, client=None, camera=None, speech=None):
 
     @app.post("/api/sessions")
     def new_session():
-        return jsonify(service.state(service.sessions.create())), 201
+        with service.lock:
+            protected = {service.active.session_id} if service.active else set()
+            return jsonify(service.state(service.sessions.create(protected))), 201
 
     @app.delete("/api/session")
     def delete_session():
@@ -181,7 +183,7 @@ def create_app(config=None, client=None, camera=None, speech=None):
         result["camera"] = service.camera.status()
         result["capabilities"] = {
             "asr_enabled": config.asr_enabled,
-            "tts_enabled": bool(config.piper_model),
+            "tts_enabled": bool(speech.available_voices()),
             "parking_adapter": config.adapter in ("parking_assist", "parking_occupancy"),
             "parking_adapter_name": config.adapter,
             "parking_samples": bool(samples),
@@ -348,7 +350,7 @@ def create_app(config=None, client=None, camera=None, speech=None):
         with service.lock:
             if service.active and service.active.session_id == item.id:
                 raise ServiceError("Wait for this turn before clearing its selected frame", 409)
-            item.frame = None
+            service.retire_frame(item)
         return jsonify(status="cleared")
 
     @app.get("/api/camera/frame")

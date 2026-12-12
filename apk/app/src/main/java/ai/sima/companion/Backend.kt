@@ -1,5 +1,6 @@
 package ai.sima.companion
 
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.IOException
@@ -11,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -31,7 +34,8 @@ class RequestTiming(val initiated: Long = System.nanoTime()) {
 }
 
 /** One pooled client per application, never recreated on screen changes. */
-class Backend {
+class Backend(private val preferences: SharedPreferences? = null) {
+    private val connectionLock = Mutex()
     @Volatile private var cameraCall: Call? = null
     @Volatile private var turnCall: Call? = null
     @Volatile private var asrCall: Call? = null
@@ -141,12 +145,31 @@ class Backend {
             checked(execute(builder.build())).use { JSONObject(it.body!!.string()) }
         }
 
-    suspend fun connect(endpoint: String): JSONObject {
-        base = normalizeEndpoint(endpoint)
-        session = ""
+    suspend fun connect(endpoint: String): JSONObject = connectionLock.withLock {
+        val normalized = normalizeEndpoint(endpoint)
+        if (base != normalized || session.isBlank()) {
+            session =
+                if (preferences?.getString("backend-session-endpoint", null) == normalized)
+                    preferences.getString("backend-session-id", "").orEmpty()
+                else ""
+        }
+        base = normalized
+        if (session.isNotBlank()) {
+            try {
+                return@withLock json("/api/state")
+            } catch (_: ExpiredSessionException) {
+                // Only an explicit unknown-session response permits replacing the session.
+                session = ""
+            }
+        }
         val new = json("/api/sessions", "POST")
         session = new.getString("session_id")
-        return json("/api/state")
+        preferences
+            ?.edit()
+            ?.putString("backend-session-endpoint", base)
+            ?.putString("backend-session-id", session)
+            ?.apply()
+        json("/api/state")
     }
 
     suspend fun turn(

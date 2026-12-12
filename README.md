@@ -20,13 +20,30 @@ The client uses standard Android and Jetpack Compose, not Android Automotive OS
 
 **You need:**
 
-- A 32 GB Modalix DevKit with NVMe, an SDK 3.0-compatible eLxr runtime,
-  installed Neat/pyneat bindings, Python 3.11+ and `sima-cli`.
+- A **32 GB Modalix DevKit** with mounted, writable NVMe storage, **Platform 3.0.0**
+  and **Neat/LLiMa/PyNeat 0.6.1** for the published E4B deployment.
+  Python 3.11+ and authenticated [SiMa CLI](https://developer.sima.ai/software/getting-started/neat-library/install-or-update) are required. See the E2B proof of concept below for the 16 GB DevKit.
 - An Android 9+ tablet on the same trusted network as the DevKit.
 - A Linux or macOS host with `sima-cli` and Android platform-tools (`adb`) for
   installing the APK over USB.
 - For voice: an AIMIC-M6 USB speakerphone and configured speech/wake models.
   A USB camera is optional. Map search and routing need configured providers.
+
+## Model options
+
+| DevKit target | Model | Demo experience | Download |
+| --- | --- | --- | --- |
+| 32 GB | Gemma4 E4B · mixed INT8/INT4 | Recommended for response quality and more consistent command interpretation. Includes `parking_assist`. | [Compiled model + adapter](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4) |
+| 16 GB | Gemma4 E2B + Whisper small · POC | Lower-performance proof of concept for the publicly available 16 GB DevKit. Response quality and command interpretation are less consistent than E4B. | [Compiled model + E2B adapter](https://huggingface.co/simaai/Gemma-4-E2B-it-parking-assist-a16w8-4) |
+
+Both compiled downloads include their matching adapters; no compilation or
+separate adapter download is needed. The [E4B source LoRA](https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-LoRA)
+is available for recompilation. The E4B and E2B adapters are not interchangeable.
+
+**Voice:** [Whisper small for Neat 0.6.1](https://huggingface.co/simaai/whisper-small-a16w8/tree/v0.6.1)
+is the lower-footprint speech option for the E2B POC. [Kokoro](https://huggingface.co/florianvoss/kokoro-sima)
+provides Bella's voice. Follow [voice setup](backend/README.md#voice-setup) for pinned
+downloads, Hey SiMa detection and USB audio configuration.
 
 ## Install the demo
 
@@ -51,11 +68,58 @@ to its Python executable when installing. See [package installation options](ART
 
 ### 2. Configure models and start the backend
 
-Model weights are installed separately. Obtain compatible artifacts from the
-[SiMa Model Browser](https://developer.sima.ai/models/) and edit
-`$HOME/.local/share/demo-ivi/.env` with their paths and your device settings.
-Follow [model, speech and camera configuration](backend/README.md#2-configure-models-and-devices)
-for the required files and optional services.
+Choose the model for your DevKit. First prepare the download CLI:
+
+```sh
+cd "$HOME/.local/share/demo-ivi"
+. .venv/bin/activate
+python -m pip install huggingface_hub
+```
+
+For **32 GB**, download E4B (about 11.4 GB):
+
+```sh
+hf download simaai/Gemma-4-E4B-it-parking-assist-a16w8-4 \
+  --revision 6fc23f44304cd469dd57b15c5a54c75ecc3a1923 \
+  --local-dir /media/nvme/llima/models/gemma4-e4b-parking-assist
+```
+
+Set these entries in `$HOME/.local/share/demo-ivi/.env`:
+
+```sh
+NEATRIDE_MODEL_PATH=/media/nvme/llima/models/gemma4-e4b-parking-assist
+NEATRIDE_ADAPTER=parking_assist
+```
+
+<details>
+<summary>16 GB proof of concept: use E2B instead</summary>
+
+Use the backend environment above to download E2B (about 6.83 GB); the E4B download
+is not needed for this configuration:
+
+```sh
+hf download simaai/Gemma-4-E2B-it-parking-assist-a16w8-4 \
+  --revision 9df435b33c21878c56d0a70af90080ddf1d71a7a \
+  --local-dir /media/nvme/llima/models/gemma4-e2b-parking-assist
+```
+
+Set these entries in `.env`:
+
+```sh
+NEATRIDE_MODEL_PATH=/media/nvme/llima/models/gemma4-e2b-parking-assist
+NEATRIDE_ADAPTER=parking_assist
+WHISPER_MODEL_PATH=/media/nvme/llima/models/whisper-small-a16w8
+```
+
+Complete the [Whisper small, Kokoro and Hey SiMa setup](backend/README.md#voice-setup)
+before starting with ASR enabled. This is the lower-performance POC configuration.
+
+</details>
+
+Keep `devkit/`, `elf_files/` and `npy_files/` together. The source adapter's
+`adapter_model.safetensors` is for compilation, not the runtime model path.
+For [voice and camera](backend/README.md#2-configure-models-and-devices), complete
+the additional setup before enabling those features.
 
 Start the backend on the DevKit:
 
@@ -71,9 +135,9 @@ curl -fsS http://127.0.0.1:9998/v1/models
 curl -fsS http://127.0.0.1:5001/ready
 ```
 
-For voice or camera use, also start the configured speech and camera services
-as described in the [backend guide](backend/README.md#3-start-and-check).
-Voice requires ASR, wake detection and device audio to be ready.
+`status: ready` confirms the chat model is registered. Hands-free voice also
+requires `asr_ready: true`, a running Kokoro service and configured USB audio/wake
+models. See the [startup checks](backend/README.md#3-start-and-check).
 
 ### 3. Install and connect the tablet
 
@@ -92,20 +156,20 @@ when release signing is not configured. Android requires the same signing key
 for an in-place update. See [APK installation details](ARTIFACTS.md#android-apk).
 
 Open the app's **Settings → Connections** and enter `http://DEVKIT_IP:5001`,
-replacing `DEVKIT_IP` with the Modalix address. Configure map providers and the
-simulated starting location. For voice, choose Bella in **Sound & voice** and
+replacing `DEVKIT_IP` with the Modalix address. Check service URLs and the simulated
+starting location in [map settings](apk/README.md#map-settings). For voice, choose Bella in **Sound & voice** and
 enable **Hands-free · Hey SiMa** once DevKit audio is ready.
 
 ### 4. Try the demo
 
-Say “Hey SiMa, set the driver temperature to 72 degrees.” After the reply, say
-“Make it one degree warmer.” Check for 73°F, speakerphone playback and reopened
-listening. You can explore the simulated interface before voice is configured.
+Explore the simulated vehicle and climate controls by touch. After voice setup,
+say “Hey SiMa, set the driver temperature to 72 degrees,” then “Make it one degree
+warmer.” Check for 73°F, speakerphone playback and reopened listening. See the
+[short acceptance sequence](backend/README.md#4-check-the-complete-demo) before a demonstration.
 
-**Model readiness:** the reference uses Gemma4 E4B mixed INT8/INT4 and Kokoro Bella.
-Exact model/adapter identifiers and compatibility with the target runtime are still
-being validated. Whisper small is deprecated; replacement STT selection is pending.
-Do not assume an arbitrary model download implements the required action protocol.
+The E2B configuration is for evaluation on the 16 GB DevKit, not equivalent E4B
+performance. Whisper small also trades recognition quality for a smaller footprint.
+Use the acceptance sequence to assess your voices and demo commands.
 
 ## Show the experience
 
@@ -119,8 +183,8 @@ Do not assume an arbitrary model download implements the required action protoco
 | Navigation | “Navigate to San Jose.” Then “I want to stop at a cafe.” |
 | Vision | “Look around.” Capture a frame, then ask “What do you see?” |
 
-These are acceptance examples, not a claim that an unvalidated model passes every
-request. Parking occupancy requires a compatible adapter and known test images.
+Before demonstrating, validate these commands with your selected model. Use known
+scenes to check parking counts with the matching adapter.
 
 ## How it works
 
@@ -142,12 +206,12 @@ support follow-ups without continually growing the prompt. Continuous microphone
 capture and clause-based speech playback reduce avoidable handoff delays.
 
 See the [technical notes](docs/technical-notes.md) for timing definitions and the
-reference measurements. Source licensing is pending IT/legal confirmation;
-third-party asset notices are in [the Android component](apk/THIRD_PARTY.md).
+reference measurements. [Release readiness](RELEASE.md) tracks outstanding
+requirements; [third-party notices](apk/THIRD_PARTY.md) cover bundled Android assets.
 
 
 ## Development from source
 
 For local development, follow the [backend source setup](backend/README.md)
 and [Android build instructions](apk/README.md#build-from-source).
-[Component packages](ARTIFACTS.md) documents metadata, installers and publication.
+[Component packages](ARTIFACTS.md) covers installation options and version matching.

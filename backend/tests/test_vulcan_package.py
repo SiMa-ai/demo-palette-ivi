@@ -49,6 +49,7 @@ class PackageTests(unittest.TestCase):
         with tarfile.open(directory / "demo-ivi-backend-support.tar.gz") as archive:
             names = archive.getnames()
         self.assertIn("scripts/start-demo.sh", names)
+        self.assertIn("scripts/setup-models.sh", names)
         self.assertIn("config/neatride.env.example", names)
         self.assertFalse(any(".env" == Path(name).name or name.startswith("tests/") for name in names))
 
@@ -164,7 +165,7 @@ fi
         self.fake("uname", 'if [[ "$1" == -s ]]; then echo Linux; else echo aarch64; fi\n')
         target = self.root / "installed"
         env = dict(self.env, PYNEAT_PYTHON=str(python), DEMO_IVI_HOME=str(target),
-                   PYTHONPATH=str(pip_stub))
+                   PYTHONPATH=os.pathsep.join((str(pip_stub), str(ROOT / "backend"))))
         subprocess.run(
             ["bash", str(directory / "install-backend.sh"), "neatride-0.1.0-py3-none-any.whl"],
             env=env, check=True, capture_output=True,

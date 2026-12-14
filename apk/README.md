@@ -7,16 +7,17 @@ controls, status and camera views. All vehicle actions are simulated.
 
 ## Install and connect
 
-If you have a signed Palette IVI APK, enable USB debugging on the tablet, connect it
-to your host and run:
+Install the published APK from a Linux or macOS host with authenticated `sima-cli`
+and Android platform-tools. Use Android 9+ and authorize USB debugging:
 
 ```sh
 adb devices
-adb install -r /path/to/app-release.apk
+sima-cli neat install 'demo-ivi@main' --env production --type apk
 ```
 
-Use Android 9+; a landscape tablet is recommended. For multiple connected devices,
-use `adb -s SERIAL install -r ...`.
+For multiple connected tablets, set `ANDROID_SERIAL`. If you already have the
+signed APK file, use `adb install -r /path/to/app-release.apk` instead. Do not
+install an unsigned APK. A landscape tablet is recommended.
 
 1. Start the [Modalix backend](../backend/README.md) and join the same network.
 2. Open **Settings → Connections**, enter `http://DEVKIT_IP:5001`, and connect.
@@ -31,6 +32,19 @@ backend and USB audio device. Server model weights are not included in the APK.
 
 The simulated interface can be explored without a backend. Voice, camera inference
 and assistant commands need the devkit; map providers also need connectivity.
+
+## Map settings
+
+In **Settings → Maps**, check the saved starting position and service URLs:
+
+| Service | Default for light demo use |
+| --- | --- |
+| Place search | `https://photon.komoot.io/api/` |
+| Road routing | `https://router.project-osrm.org` |
+
+Map rendering uses OpenFreeMap. These internet services are separate from local
+inference. `localhost` on the tablet means the tablet, not Modalix. Use reachable
+HTTPS endpoints; a hosted or private provider is needed for reliable deployments.
 
 ## Build from source
 

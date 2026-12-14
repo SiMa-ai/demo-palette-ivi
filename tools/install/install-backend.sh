@@ -51,5 +51,7 @@ if [[ ! -e "$target/.env" ]]; then
   cp "$support/config/neatride.env.example" "$target/.env"
 fi
 printf 'Installed demo-ivi backend in %s\n' "$target"
-printf 'Configure model and device paths in %s/.env, then start manually:\n' "$target"
+"$target/.venv/bin/python" -m neatride_service.setup_models --root "$target" --if-available
+printf 'To configure/download models later: bash %q\n' "$target/scripts/setup-models.sh"
+printf 'Start manually after model setup:\n'
 printf 'NEATRIDE_PYTHON=%q bash %q\n' "$target/.venv/bin/python" "$target/scripts/start-demo.sh"
